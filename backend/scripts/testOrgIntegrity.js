@@ -4,9 +4,9 @@
  * Runs against the DB selected by backend/.env, overridden below with:
  *   DB_NAME=saas_master_test node scripts/testOrgIntegrity.js
  *
- * Uses the existing test Administrator (tenant 1, role 1) and creates
- * uniquely named temporary records. It cleans up only records created
- * by this run, including their audit rows.
+ * Discovers the unique active ALL-scope test Administrator on the isolated
+ * saas_master_test database, then creates uniquely named temporary records.
+ * It cleans up only records created by this run, including their audit rows.
  *
  * Does NOT test employee-assignment concurrency or forced audit failure.
  */
@@ -17,13 +17,9 @@ const branches = require("../controllers/branchController");
 const departments = require("../controllers/departmentController");
 const designations = require("../controllers/designationController");
 
-const tenantId = 1;
-const actor = {
-  tenant_id: tenantId,
-  user_id: 1,
-  role_id: 1,
-  data_scope: "ALL"
-};
+const EXPECTED_DATABASE = "saas_master_test";
+let tenantId;
+let actor;
 const suffix = `${Date.now()}${Math.floor(Math.random() * 900 + 100)}`;
 const prefix = `ZZ_INT_${suffix}`;
 
@@ -141,20 +137,20 @@ async function cleanup() {
       );
     }
 
+    if (currentDatabase !== EXPECTED_DATABASE) throw new Error(`Refusing to run against ${currentDatabase}`);
     const [fixtureRows] = await db.execute(
-      `SELECT u.id
+      `SELECT u.id, m.tenant_id, m.role_id
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
-        WHERE u.id = ?
-          AND m.tenant_id = ?
-          AND m.account_status = 'ACTIVE'
-          AND m.data_scope = 'ALL'
+        WHERE m.account_status = 'ACTIVE' AND m.data_scope = 'ALL'
           AND r.role_name = 'Administrator'
-        LIMIT 1`,
-      [actor.user_id, tenantId]
+        ORDER BY m.tenant_id, u.id LIMIT 2`
     );
-    check("Test Administrator fixture exists", fixtureRows.length === 1);
+    check("Exactly one test Administrator fixture exists", fixtureRows.length === 1);
+    if (fixtureRows.length !== 1) throw new Error("Expected exactly one test Administrator fixture");
+    tenantId = Number(fixtureRows[0].tenant_id);
+    actor = { tenant_id: tenantId, user_id: Number(fixtureRows[0].id), role_id: Number(fixtureRows[0].role_id), data_scope: "ALL" };
 
     // Strict API contract validation: reject coercion, unknown keys and oversized filters.
     let validation = await invoke(branches, "createBranch", {

@@ -76,3 +76,9 @@ jobs:
       - name: Password reset token cryptography tests
         run: node scripts/testPasswordResetCrypto.js
         working-directory: backend
+      - name: Employee profile validation tests
+        run: node scripts/testEmployeeProfileValidation.js
+        working-directory: backend
+      - name: Notification reliability contract tests
+        run: node scripts/testNotificationReliability.js
+        working-directory: backend

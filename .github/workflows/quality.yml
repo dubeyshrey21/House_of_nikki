@@ -1,0 +1,78 @@
+name: EMS Quality Gate
+
+on:
+  push:
+    branches: [ems-development]
+  pull_request:
+    branches: [ems-development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ems-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend lint and production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: ESLint
+        run: npm run lint
+        working-directory: frontend
+      - name: Production build
+        run: npm run build
+        working-directory: frontend
+
+  backend:
+    name: Backend syntax and isolated unit contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+        working-directory: backend
+      - name: Check backend JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find . -type f -name '*.js' \
+            ! -path './node_modules/*' \
+            ! -name '*.backup*' \
+            ! -name '*.before-*' \
+            ! -name '*.pre-*' -print0)
+        working-directory: backend
+      - name: Platform validation unit tests
+        run: node scripts/testPlatformHardening.js
+        working-directory: backend
+      - name: Employee audit privacy tests
+        run: node scripts/testEmployeeAudit.js
+        working-directory: backend
+      - name: Security administration contract tests
+        run: node scripts/testSecurityAdminHardening.js
+        working-directory: backend
+      - name: Password reset token cryptography tests
+        run: node scripts/testPasswordResetCrypto.js
+        working-directory: backend

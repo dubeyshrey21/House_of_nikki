@@ -37,7 +37,7 @@ const runTests = async () => {
       `SELECT is_enabled, expires_at
        FROM tenant_modules
        WHERE tenant_id = ? AND module_code = 'employee'
-       FOR UPDATE`
+       FOR UPDATE`,
       [tenantId]
     );
 
@@ -66,7 +66,7 @@ const runTests = async () => {
     );
 
     const disabledAccess = await checkModuleAccess(
-      1,
+      tenantId,
       "employee",
       connection
     );
@@ -82,11 +82,11 @@ const runTests = async () => {
       `UPDATE tenant_modules
        SET is_enabled = 1,
            expires_at = '2000-01-01 00:00:00'
-       WHERE tenant_id = 1 AND module_code = 'employee'`
+       WHERE tenant_id = ? AND module_code = 'employee'`, [tenantId]
     );
 
     const expiredAccess = await checkModuleAccess(
-      1,
+      tenantId,
       "employee",
       connection
     );

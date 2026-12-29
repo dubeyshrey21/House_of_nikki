@@ -1,0 +1,115 @@
+/* HOUSE OF NIKKI — SESSION HISTORY THEATRE EXPERIENCE */
+.session-history {
+  width: 100%;
+  color: #304337;
+}
+.session-history .section-heading {
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+.session-history .section-heading h2 {
+  margin-bottom: 5px;
+  color: #193629;
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 680;
+  letter-spacing: -.55px;
+}
+.session-history .section-heading p {
+  color: #788279;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.session-history .primary-button {
+  min-height: 39px;
+  border: 1px solid #193629;
+  border-radius: 7px;
+  background: #193629;
+  box-shadow: 0 4px 12px rgba(25,54,41,.1);
+  transition: transform .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.session-history .primary-button:not(:disabled):hover {
+  transform: translateY(-2px);
+  border-color: #b69a64;
+  background: #244a37;
+  box-shadow: 0 8px 18px rgba(25,54,41,.16);
+}
+.session-history .primary-button:focus-visible {
+  outline: 3px solid rgba(182,154,100,.48);
+  outline-offset: 3px;
+}
+.session-history .session-card {
+  animation: hnSessionReveal .42s cubic-bezier(.2,.7,.2,1) both;
+}
+.session-history .session-card:nth-child(2) { animation-delay: 45ms; }
+.session-history .session-card:nth-child(3) { animation-delay: 90ms; }
+.session-history .session-card:nth-child(4) { animation-delay: 135ms; }
+.session-history .session-card:nth-child(n+5) { animation-delay: 180ms; }
+.session-history .session-card-header strong {
+  color: #263c30;
+  font-size: 14px;
+  font-weight: 700;
+}
+.session-history .session-card-header p {
+  color: #7b867d;
+  font-size: 11px;
+}
+.session-history .session-details > div {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #eeeee8;
+  border-radius: 8px;
+  background: rgba(247,246,241,.62);
+  transition: border-color .2s ease, background .2s ease;
+}
+.session-history .session-card:hover .session-details > div {
+  border-color: #e7dfce;
+  background: #fff;
+}
+.session-history .session-details > div > span {
+  display: block;
+  margin-bottom: 6px;
+  color: #8b9188;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .9px;
+}
+.session-history .session-details > div > strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #3d4d42;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.session-history .live-status {
+  color: #70582d;
+  border-color: rgba(182,154,100,.35);
+  background: #f7f1e5;
+}
+.session-history .session-status-active {
+  color: #356448;
+  background: #edf5ee;
+}
+.session-history .session-status-closed {
+  color: #747b74;
+  background: #f0f1ee;
+}
+.session-history .form-error,
+.session-history .module-placeholder {
+  border-radius: 10px;
+}
+@keyframes hnSessionReveal {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 700px) {
+  .session-history .section-heading { align-items: flex-start; flex-direction: column; }
+  .session-history .section-heading .primary-button { width: 100%; }
+  .session-history .session-card { padding: 17px; }
+  .session-history .session-details { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-history .session-card { animation: none !important; transition: none !important; }
+  .session-history .primary-button,
+  .session-history .session-details > div { transition: none !important; }
+}

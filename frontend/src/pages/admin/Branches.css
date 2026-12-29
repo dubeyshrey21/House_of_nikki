@@ -21,7 +21,7 @@
   border-radius: 10px;
   background:
     linear-gradient(90deg, rgba(247,246,241,.99) 0%, rgba(247,246,241,.96) 42%, rgba(247,246,241,.64) 70%, rgba(25,54,41,.16) 100%),
-    url("/branches-reception.jpg") center 48% / cover no-repeat;
+    url("/dashboard-photos/colleagues-working.webp") center 48% / cover no-repeat;
 }
 
 .br-heading > div,
@@ -715,5 +715,116 @@
   .br-confirm-danger {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+.branches-page .br-heading {
+  background-image: linear-gradient(90deg, rgba(20,41,31,.94), rgba(20,41,31,.24)), url('/branches-reception.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+/* Branches theatre hero — accessible text contrast */
+.branches-page .br-heading h1 {
+  color: #f7f6f1 !important;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .28);
+}
+
+.branches-page .br-heading p {
+  color: rgba(247, 246, 241, .88) !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .24);
+}
+
+.branches-page .br-heading .br-eyebrow {
+  color: #c8aa70 !important;
+}
+/* Theatre Experience — Branches */
+.branches-page { animation: hn-org-enter .48s cubic-bezier(.2,.72,.22,1) both; }
+.branches-page .br-heading {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid rgba(182,154,100,.22);
+  box-shadow: 0 22px 54px rgba(20,41,31,.13);
+}
+.branches-page .br-heading h1 {
+  color: #f7f6f1 !important;
+  text-shadow: 0 2px 14px rgba(0,0,0,.32);
+}
+.branches-page .br-heading p { color: rgba(247,246,241,.9) !important; }
+.branches-page .br-eyebrow { color: #c8aa70 !important; letter-spacing: .16em; }
+.branches-page .br-metrics > *,
+.branches-page .br-table-panel {
+  transition: transform 240ms cubic-bezier(.2,.72,.22,1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.branches-page .br-metrics > *:hover,
+.branches-page .br-table-panel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(20,41,31,.09);
+}
+.branches-page .br-toolbar { gap: 12px; }
+.branches-page .br-search:focus-within {
+  border-color: #b69a64;
+  box-shadow: 0 0 0 4px rgba(182,154,100,.16);
+}
+.branches-page .br-table-wrap tbody tr { transition: background-color 160ms ease; }
+.branches-page .br-table-wrap tbody tr:hover { background: rgba(182,154,100,.075); }
+.branches-page .br-actions button,
+.branches-page .br-primary,
+.branches-page .br-refresh {
+  transition: transform 160ms cubic-bezier(.2,.72,.22,1), box-shadow 220ms ease, background-color 220ms ease;
+}
+.branches-page .br-actions button:active,
+.branches-page .br-primary:active,
+.branches-page .br-refresh:active { transform: translateY(1px) scale(.985); }
+.branches-page .br-overlay { backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
+.branches-page .br-modal { animation: hn-org-modal 220ms cubic-bezier(.2,.72,.22,1) both; }
+
+/* Batch 04: gold search and form focus */
+.branches-page .br-search:focus-within {
+  border-color: #b69a64;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(182,154,100,.16);
+}
+.branches-page .br-form-grid :is(input,textarea,select):focus {
+  border-color: #b69a64;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(182,154,100,.16);
+}
+
+/* Verified screenshot fix: only the search wrapper owns the focus ring */
+.branches-page .br-search input:focus,
+.branches-page .br-search input:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Branches responsive width containment */
+.branches-page {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.branches-page .br-metrics {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.branches-page .br-metrics > article {
+  min-width: 0;
+}
+
+.branches-page .br-table-panel,
+.branches-page .br-table-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .branches-page .br-metrics {
+    grid-template-columns: 1fr;
   }
 }

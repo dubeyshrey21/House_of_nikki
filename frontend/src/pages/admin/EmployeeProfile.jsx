@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { renderAsync } from "docx-preview";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
-import { useDateTime } from "../../context/DateTimeContext";
+import { useAuth } from "../../context/useAuth";
+import { useDateTime } from "../../context/useDateTime";
+import "./EmployeeProfileExperience.css";
 
 const card = {
   background: "#fff",
@@ -51,6 +52,64 @@ const primary = {
 
 const dateText = value => value ? String(value).slice(0, 10) : "—";
 
+const isValidIndianMobile = value =>
+  typeof value === "string" && /^[6-9]\d{9}$/.test(value.trim());
+
+const isValidDateOfBirth = value => {
+  if (!value) return true;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day &&
+    date <= today;
+};
+
+const validateEmployeeProfileForm = (profile, contacts) => {
+  const email = String(profile.alternate_email || "").trim();
+  if (email && (email.length > 190 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return "Enter a valid alternate email address.";
+  }
+  if (!isValidDateOfBirth(profile.date_of_birth || "")) {
+    return "Enter a valid date of birth that is not in the future.";
+  }
+  if ((profile.gender || "") &&
+      !["Female", "Male", "Non-binary", "Prefer not to say"].includes(profile.gender)) {
+    return "Select a valid gender option.";
+  }
+  if (String(profile.work_location || "").length > 150) {
+    return "Work location must be 150 characters or fewer.";
+  }
+  if (String(profile.address || "").length > 5000) {
+    return "Address must be 5,000 characters or fewer.";
+  }
+  if (!Array.isArray(contacts) || contacts.length > 10) {
+    return "You can add a maximum of 10 emergency contacts.";
+  }
+  for (let index = 0; index < contacts.length; index += 1) {
+    const contact = contacts[index] || {};
+    if (!String(contact.contact_name || "").trim() ||
+        String(contact.contact_name).trim().length > 100) {
+      return `Emergency contact ${index + 1}: enter a name (maximum 100 characters).`;
+    }
+    if (!String(contact.relationship || "").trim() ||
+        String(contact.relationship).trim().length > 50) {
+      return `Emergency contact ${index + 1}: enter a relationship (maximum 50 characters).`;
+    }
+    if (!isValidIndianMobile(contact.phone)) {
+      return `Emergency contact ${index + 1}: enter a valid 10-digit Indian mobile number.`;
+    }
+    if (contact.alternate_phone && !isValidIndianMobile(contact.alternate_phone)) {
+      return `Emergency contact ${index + 1}: alternate phone must be a valid 10-digit Indian mobile number.`;
+    }
+  }
+  return "";
+};
+
+
 const formatLabel = value =>
   value ? String(value).toLowerCase().replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
 
@@ -75,12 +134,11 @@ export default function EmployeeProfile({ employeeId, onBack }) {
   const [statusReason, setStatusReason] = useState("");
   const [statusSaving, setStatusSaving] = useState(false);
 
-  const load = async () => {
-    setLoading(true);
-    setError("");
+  const load = useCallback(async () => {
     try {
       const response = await api.get(employeeId === "me" ? "/employee-profiles/me" : `/employee-profiles/${employeeId}`);
       const result = response.data.data;
+      setError("");
       setData(result.employee);
       setStatusDraft(result.employee.employment_status || "ACTIVE");
       setProfile({
@@ -98,11 +156,23 @@ export default function EmployeeProfile({ employeeId, onBack }) {
     } finally {
       setLoading(false);
     }
+  }, [employeeId]);
+
+  const refreshProfile = async () => {
+    setLoading(true);
+    setError("");
+    await load();
   };
 
   useEffect(() => {
-    load();
-  }, [employeeId]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
+  }, [load]);
 
   const updateProfile = (name, value) =>
     setProfile(current => ({ ...current, [name]: value }));
@@ -122,6 +192,12 @@ export default function EmployeeProfile({ employeeId, onBack }) {
 
   const save = async event => {
     event.preventDefault();
+    const validationMessage = validateEmployeeProfileForm(profile, contacts);
+    if (validationMessage) {
+      setError(validationMessage);
+      setMessage("");
+      return;
+    }
     setSaving(true);
     setError("");
     setMessage("");
@@ -132,7 +208,7 @@ export default function EmployeeProfile({ employeeId, onBack }) {
       });
       setEditing(false);
       setMessage("Employee profile saved successfully.");
-      await load();
+      await refreshProfile();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to save profile.");
     } finally {
@@ -158,7 +234,7 @@ export default function EmployeeProfile({ employeeId, onBack }) {
       });
       setStatusReason("");
       setMessage("Employment status updated successfully. History has been recorded.");
-      await load();
+      await refreshProfile();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to update employment status.");
     } finally {
@@ -173,6 +249,9 @@ export default function EmployeeProfile({ employeeId, onBack }) {
       setError("Allow pop-ups to open the document preview.");
       return;
     }
+
+    // Do not let the newly opened preview window navigate back to the EMS tab.
+    previewTab.opener = null;
 
     try {
       setError("");
@@ -211,7 +290,7 @@ export default function EmployeeProfile({ employeeId, onBack }) {
           <html>
             <head>
               <meta charset="UTF-8">
-              <title>${document.document_name || "Document Preview"}</title>
+              <title>Document Preview</title>
               <style>
                 body { margin: 0; padding: 30px; background: #f3f4f1; }
                 #docx-preview { max-width: 900px; margin: auto; background: white; padding: 35px; box-shadow: 0 2px 14px #0001; }
@@ -220,6 +299,7 @@ export default function EmployeeProfile({ employeeId, onBack }) {
             <body><div id="docx-preview">Rendering document...</div></body>
           </html>`);
         previewTab.document.close();
+        previewTab.document.title = String(document.document_name || "Document Preview").slice(0, 255);
 
         const container = previewTab.document.getElementById("docx-preview");
         await renderAsync(
@@ -258,9 +338,34 @@ export default function EmployeeProfile({ employeeId, onBack }) {
 
   if (loading) return <div className="employee-profile-card" style={card}>Loading employee profile...</div>;
   if (error && !data) return (
-    <div className="employee-profile-card" style={card}>
-      <p style={{ color: "#a14c3e" }}>{error}</p>
-      <button style={button} onClick={onBack}>← Back to directory</button>
+    <div className="employee-profile-card" style={{
+      ...card,
+      padding: "30px",
+      borderColor: "#e8e5da",
+      background: "#fffefa"
+    }}>
+      <div style={{
+        width: 42, height: 42, borderRadius: "50%",
+        display: "grid", placeItems: "center",
+        background: "#f3f0e7", color: "#806b43",
+        fontSize: 19, marginBottom: 16
+      }}>i</div>
+      <div style={{
+        color: "#9a8353", fontSize: 10,
+        fontWeight: 700, letterSpacing: 1.2
+      }}>HOUSE OF NIKKI DIGITAL · MY PROFILE</div>
+      <h2 style={{ margin: "8px 0", color: "#293a30", fontSize: 21 }}>
+        Your employee profile is not linked yet
+      </h2>
+      <p style={{ color: "#737d73", fontSize: 13, lineHeight: 1.7, maxWidth: 620 }}>
+        {employeeId === "me"
+          ? "Your login account does not currently have an employee record linked to it. Please ask your organisation Administrator to create your employee record and select your existing login account in the Employee Directory."
+          : error}
+      </p>
+      {employeeId !== "me" && (
+        <p style={{ color: "#a14c3e", fontSize: 12 }}>{error}</p>
+      )}
+      <button style={button} onClick={onBack}>← Back</button>
     </div>
   );
   if (!data) return null;
@@ -418,7 +523,14 @@ export default function EmployeeProfile({ employeeId, onBack }) {
               ].map(([title, name]) => (
                 <label key={name} style={labelStyle}>
                   {title}
-                  <input style={input} disabled={!editing} value={contact[name] || ""} onChange={e => updateContact(index, name, e.target.value)} />
+                  <input
+                    style={input}
+                    disabled={!editing}
+                    value={contact[name] || ""}
+                    maxLength={name === "contact_name" ? 100 : name === "relationship" ? 50 : 10}
+                    inputMode={name.includes("phone") ? "numeric" : "text"}
+                    onChange={e => updateContact(index, name, e.target.value)}
+                  />
                 </label>
               ))}
               {editing && <button type="button" style={{ ...button, alignSelf: "end" }} onClick={() => removeContact(index)}>Remove</button>}
@@ -428,7 +540,7 @@ export default function EmployeeProfile({ employeeId, onBack }) {
 
         {editing && (
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginBottom: 20 }}>
-            <button type="button" style={button} disabled={saving} onClick={() => { setEditing(false); load(); }}>Cancel</button>
+            <button type="button" style={button} disabled={saving} onClick={() => { setEditing(false); void refreshProfile(); }}>Cancel</button>
             <button type="submit" style={primary} disabled={saving}>{saving ? "Saving..." : "Save profile"}</button>
           </div>
         )}

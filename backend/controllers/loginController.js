@@ -97,7 +97,6 @@ const loginUser = async (req, res) => {
        INNER JOIN tenants t
           ON t.id = m.tenant_id
        WHERE u.email = ?
-          AND m.tenant_id = 1
        LIMIT 2`,
       [normalizedEmail]
     );

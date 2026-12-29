@@ -9,8 +9,10 @@ const REFERENCE_TABLES = [
   { key: "biometric_device_count", table: "biometric_devices" }
 ];
 
-const validId = value =>
-  /^\d+$/.test(String(value || "")) && Number(value) > 0;
+const validId = value => /^(?:[1-9]\d*)$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value));
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const hasOnlyKeys = (value, allowed) => isRecord(value) && Object.keys(value).every(key => allowed.includes(key));
+const validText = (value, max) => value === undefined || value === null || (typeof value === "string" && value.length <= max);
 
 const authorize = async (req, res) => {
   if (!(await checkModuleAccess(req.user.tenant_id, "employee"))) {
@@ -24,12 +26,12 @@ const authorize = async (req, res) => {
   const [rows] = await db.execute(
     `SELECT 1
      FROM role_permissions rp
-     INNER JOIN permissions p
-       ON p.code = rp.permission_code
-     WHERE rp.role_id = ?
-       AND p.code = ?
+     INNER JOIN roles r
+       ON r.id = rp.role_id AND r.tenant_id = ?
+     INNER JOIN permissions p ON p.code = rp.permission_code
+     WHERE r.id = ? AND p.code = ?
      LIMIT 1`,
-    [req.user.role_id, "people.manage"]
+    [req.user.tenant_id, req.user.role_id, "people.manage"]
   );
 
   if (!rows.length || req.user.data_scope !== "ALL") {
@@ -87,7 +89,10 @@ const getBranches = async (req, res) => {
     if (!(await authorize(req, res))) return;
 
     const tenantId = req.user.tenant_id;
-    const search = String(req.query.search || "").trim();
+    if (!hasOnlyKeys(req.query, ["search"]) || !validText(req.query.search, 100)) {
+      return res.status(400).json({ success: false, message: "Invalid branch search filters." });
+    }
+    const search = (req.query.search || "").trim();
 
     const conditions = ["b.tenant_id = ?"];
     const values = [tenantId];
@@ -152,132 +157,69 @@ const getBranches = async (req, res) => {
 };
 
 const createBranch = async (req, res) => {
+  let connection;
+  let transactionStarted = false;
   try {
     if (!(await authorize(req, res))) return;
-
-    const name = String(req.body.branch_name || "").trim();
-    const address = String(req.body.address || "").trim() || null;
-
-    if (!name || name.length > 150) {
-      return res.status(400).json({
-        success: false,
-        message: "Branch name is required (maximum 150 characters)."
-      });
+    if (!hasOnlyKeys(req.body, ["branch_name", "address"]) ||
+        typeof req.body.branch_name !== "string" || !validText(req.body.address, 5000)) {
+      return res.status(400).json({ success: false, message: "Invalid branch fields. Check the name and address." });
     }
-
-    if (address && address.length > 5000) {
-      return res.status(400).json({
-        success: false,
-        message: "Branch address is too long."
-      });
-    }
-
-    const [result] = await db.execute(
-      `INSERT INTO branches (tenant_id, branch_name, address, status)
-       VALUES (?, ?, ?, 'ACTIVE')`,
+    const name = req.body.branch_name.trim();
+    const address = (req.body.address || "").trim() || null;
+    if (!name || name.length > 150) return res.status(400).json({ success: false, message: "Branch name is required (maximum 150 characters)." });
+    if (address && address.length > 5000) return res.status(400).json({ success: false, message: "Branch address is too long." });
+    connection = await db.getConnection();
+    await connection.beginTransaction(); transactionStarted = true;
+    const [result] = await connection.query(
+      `INSERT INTO branches (tenant_id, branch_name, address, status) VALUES (?, ?, ?, 'ACTIVE')`,
       [req.user.tenant_id, name, address]
     );
-
-    await audit(req, "BRANCH_CREATED", result.insertId, null, {
-      branch_name: name,
-      address,
-      status: "ACTIVE"
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: "Branch created successfully.",
-      id: result.insertId
-    });
+    await audit(req, "BRANCH_CREATED", result.insertId, null, { branch_name: name, address, status: "ACTIVE" }, connection);
+    await connection.commit(); transactionStarted = false;
+    return res.status(201).json({ success: true, message: "Branch created successfully.", id: result.insertId });
   } catch (error) {
-    if (error.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({
-        success: false,
-        message: "A branch with this name already exists."
-      });
-    }
-
+    if (connection && transactionStarted) await connection.rollback();
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ success: false, message: "A branch with this name already exists." });
     console.error("Create branch error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Unable to create branch."
-    });
-  }
+    return res.status(500).json({ success: false, message: "Unable to create branch." });
+  } finally { if (connection) connection.release(); }
 };
 
 const updateBranch = async (req, res) => {
+  let connection;
+  let transactionStarted = false;
   try {
     if (!(await authorize(req, res))) return;
-
-    if (!validId(req.params.id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid branch ID."
-      });
+    if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid branch ID." });
+    if (!hasOnlyKeys(req.body, ["branch_name", "address"]) ||
+        typeof req.body.branch_name !== "string" || !validText(req.body.address, 5000)) {
+      return res.status(400).json({ success: false, message: "Invalid branch fields. Check the name and address." });
     }
-
-    const name = String(req.body.branch_name || "").trim();
-    const address = String(req.body.address || "").trim() || null;
-
-    if (!name || name.length > 150) {
-      return res.status(400).json({
-        success: false,
-        message: "Branch name is required (maximum 150 characters)."
-      });
-    }
-
-    if (address && address.length > 5000) {
-      return res.status(400).json({
-        success: false,
-        message: "Branch address is too long."
-      });
-    }
-
-    const [existing] = await db.execute(
-      `SELECT *
-       FROM branches
-       WHERE tenant_id = ? AND id = ?
-       LIMIT 1`,
+    const name = req.body.branch_name.trim();
+    const address = (req.body.address || "").trim() || null;
+    if (!name || name.length > 150) return res.status(400).json({ success: false, message: "Branch name is required (maximum 150 characters)." });
+    if (address && address.length > 5000) return res.status(400).json({ success: false, message: "Branch address is too long." });
+    connection = await db.getConnection();
+    await connection.beginTransaction(); transactionStarted = true;
+    const [existing] = await connection.query(
+      `SELECT * FROM branches WHERE tenant_id = ? AND id = ? LIMIT 1 FOR UPDATE`,
       [req.user.tenant_id, req.params.id]
     );
-
-    if (!existing.length) {
-      return res.status(404).json({
-        success: false,
-        message: "Branch not found."
-      });
-    }
-
-    await db.execute(
-      `UPDATE branches
-       SET branch_name = ?, address = ?
-       WHERE tenant_id = ? AND id = ?`,
+    if (!existing.length) { await connection.rollback(); transactionStarted = false; return res.status(404).json({ success: false, message: "Branch not found." }); }
+    await connection.query(
+      `UPDATE branches SET branch_name = ?, address = ? WHERE tenant_id = ? AND id = ?`,
       [name, address, req.user.tenant_id, req.params.id]
     );
-
-    await audit(req, "BRANCH_UPDATED", req.params.id, existing[0], {
-      branch_name: name,
-      address
-    });
-
-    return res.json({
-      success: true,
-      message: "Branch updated successfully."
-    });
+    await audit(req, "BRANCH_UPDATED", req.params.id, existing[0], { branch_name: name, address }, connection);
+    await connection.commit(); transactionStarted = false;
+    return res.json({ success: true, message: "Branch updated successfully." });
   } catch (error) {
-    if (error.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({
-        success: false,
-        message: "A branch with this name already exists."
-      });
-    }
-
+    if (connection && transactionStarted) await connection.rollback();
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ success: false, message: "A branch with this name already exists." });
     console.error("Update branch error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Unable to update branch."
-    });
-  }
+    return res.status(500).json({ success: false, message: "Unable to update branch." });
+  } finally { if (connection) connection.release(); }
 };
 
 const updateBranchStatus = async (req, res) => {
@@ -293,7 +235,10 @@ const updateBranchStatus = async (req, res) => {
       });
     }
 
-    const status = String(req.body.status || "").toUpperCase();
+    if (!hasOnlyKeys(req.body, ["status"]) || typeof req.body.status !== "string") {
+      return res.status(400).json({ success: false, message: "Invalid status payload." });
+    }
+    const status = req.body.status.toUpperCase();
 
     if (!["ACTIVE", "INACTIVE"].includes(status)) {
       return res.status(400).json({

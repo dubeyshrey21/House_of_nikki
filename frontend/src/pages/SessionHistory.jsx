@@ -1,7 +1,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
-import { useDateTime } from "../context/DateTimeContext";
+import { useDateTime } from "../context/useDateTime";
+import "./SessionHistory.css";
 
 function SessionHistory() {
   const { formatDateTime } = useDateTime();
@@ -10,12 +11,11 @@ function SessionHistory() {
   const [error, setError] = useState("");
 
   const loadSessions = useCallback(async () => {
-    setLoading(true);
-    setError("");
 
     try {
       const response = await api.get("/auth/sessions");
       setSessions(response.data?.sessions || []);
+      setError("");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -27,8 +27,20 @@ function SessionHistory() {
   }, []);
 
   useEffect(() => {
-    loadSessions();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadSessions();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadSessions]);
+
+  const refreshSessions = () => {
+    setLoading(true);
+    setError("");
+    void loadSessions();
+  };
 
   return (
     <section className="session-history">
@@ -43,7 +55,7 @@ function SessionHistory() {
         <button
           type="button"
           className="primary-button"
-          onClick={loadSessions}
+          onClick={refreshSessions}
           disabled={loading}
         >
           {loading ? "Refreshing..." : "Refresh"}

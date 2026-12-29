@@ -390,3 +390,121 @@
   .sec-permission-grid label,
   .sec-table tbody tr { transition: none; }
 }
+
+/* HOUSE OF NIKKI — SECURITY & AUDIT */
+.security-panel {
+  gap: 22px;
+}
+.sec-table-wrap,
+.sec-role-list,
+.sec-permissions {
+  border-color: #e6e8df;
+  border-radius: 13px;
+  box-shadow: 0 5px 18px rgba(25,54,41,.045);
+}
+.sec-table-wrap {
+  overflow-x: auto;
+}
+.sec-table th {
+  background: #f5f5ef;
+  color: #657267;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+}
+.sec-role-list > button:hover {
+  border-color: #e3e4d9;
+  background: #f7f7f1;
+}
+.sec-permission-group {
+  padding: 19px 0;
+}
+.sec-permission-grid label {
+  min-height: 58px;
+  background: linear-gradient(110deg,#fffefa,#fafaf6);
+}
+.sec-audit-summary {
+  padding: 17px 19px;
+  border-color: rgba(182,154,100,.28);
+  border-left: 3px solid #b69a64;
+  border-radius: 10px;
+  background: linear-gradient(105deg,#f5f5ee,#fffefa);
+  box-shadow: 0 4px 14px rgba(25,54,41,.035);
+}
+.sec-button,
+.sec-toolbar input,
+.sec-table select {
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease, transform .2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sec-button,
+  .sec-toolbar input,
+  .sec-table select {
+    transition: none;
+  }
+}
+
+
+/* ROLES & PERMISSIONS — EDITORIAL HEADER */
+.sec-roles-editorial {
+  position: relative;
+  min-height: 178px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  border-radius: 13px;
+  background:
+    linear-gradient(90deg, rgba(19,39,29,.94) 0%, rgba(25,54,41,.83) 48%, rgba(25,54,41,.28) 100%),
+    url("https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1600&q=85") center 46% / cover no-repeat;
+  box-shadow: 0 8px 24px rgba(25,54,41,.10);
+}
+.sec-roles-editorial-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 610px;
+  padding: 27px 32px;
+  color: #fff;
+}
+.sec-roles-editorial-copy > span {
+  color: #d5c39b;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.45px;
+}
+.sec-roles-editorial-copy h2 {
+  margin: 10px 0 7px;
+  color: #fff;
+  font-size: clamp(20px, 2.2vw, 27px);
+  font-weight: 650;
+  letter-spacing: -.35px;
+}
+.sec-roles-editorial-copy p {
+  max-width: 490px;
+  margin: 0;
+  color: rgba(255,255,255,.82);
+  font-size: 12px;
+  line-height: 1.7;
+}
+@media (max-width: 560px) {
+  .sec-roles-editorial { min-height: 165px; }
+  .sec-roles-editorial-copy { padding: 22px; }
+}
+
+
+/* House of Nikki Theatre + Fluid interaction refinement */
+.security-panel { position: relative; isolation: isolate; }
+.security-panel > * { animation: hnSecurityRise 420ms cubic-bezier(.2,.72,.22,1) both; }
+.security-panel > *:nth-child(2) { animation-delay: 45ms; }
+.security-panel > *:nth-child(3) { animation-delay: 90ms; }
+.security-panel :is(.sec-table-wrap,.sec-role-list,.sec-permissions,.sec-audit-summary,.sec-roles-editorial) { transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2,.72,.22,1); }
+.security-panel :is(.sec-table-wrap,.sec-role-list,.sec-permissions):hover { border-color: rgba(182,154,100,.48); box-shadow: 0 14px 34px rgba(20,41,31,.075); }
+.security-panel .sec-table tbody tr { transition: background-color 160ms ease, box-shadow 160ms ease; }
+.security-panel .sec-table tbody tr:hover { background: rgba(182,154,100,.075); }
+.security-panel :is(input,select,textarea):focus { border-color: #b69a64 !important; box-shadow: 0 0 0 3px rgba(182,154,100,.17) !important; outline: none !important; }
+.security-panel :is(button,a,[role="button"]):focus-visible { outline: 2px solid rgba(182,154,100,.78) !important; outline-offset: 3px !important; }
+.security-panel .sec-button { transition: transform 170ms ease, box-shadow 170ms ease, color 170ms ease, background-color 170ms ease, border-color 170ms ease; }
+.security-panel .sec-button:hover:not(:disabled) { transform: translateY(-1px); border-color: #b69a64; box-shadow: 0 6px 16px rgba(20,41,31,.11); }
+.security-panel .sec-button:active:not(:disabled) { transform: translateY(0) scale(.985); }
+@keyframes hnSecurityRise { from { opacity: 0; transform: translate3d(0,9px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+@media (prefers-reduced-motion: reduce) { .security-panel > *, .security-panel :is(.sec-table-wrap,.sec-role-list,.sec-permissions,.sec-audit-summary,.sec-roles-editorial,.sec-button) { animation: none !important; transition: none !important; transform: none !important; } }

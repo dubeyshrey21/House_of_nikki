@@ -1,15 +1,11 @@
-
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useState
 } from "react";
 
 import api from "../services/api";
-
-const AuthContext = createContext(null);
+import AuthContext from "./AuthContextBase";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -32,10 +28,7 @@ export const AuthProvider = ({ children }) => {
     try {
       await api.post("/auth/logout");
       clearAuth();
-
     } catch (error) {
-      // A 401 means the server already considers
-      // this session invalid.
       if (error.response?.status === 401) {
         clearAuth();
         return;
@@ -45,7 +38,8 @@ export const AuthProvider = ({ children }) => {
 
       throw new Error(
         error.response?.data?.message ||
-        "Unable to logout. Please check your connection and try again."
+        "Unable to logout. Please check your connection and try again.",
+        { cause: error }
       );
     }
   }, [clearAuth]);
@@ -64,11 +58,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     sessionStorage.setItem("ems_token", token);
-    sessionStorage.setItem(
-      "ems_user",
-      JSON.stringify(loggedInUser)
-    );
-
+    sessionStorage.setItem("ems_user", JSON.stringify(loggedInUser));
     setUser(loggedInUser);
 
     return loggedInUser;
@@ -96,10 +86,8 @@ export const AuthProvider = ({ children }) => {
       try {
         const response = await api.get("/auth/me");
         setUser(response.data.user);
-
       } catch {
         clearAuth();
-
       } finally {
         setLoading(false);
       }
@@ -122,16 +110,4 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error(
-      "useAuth must be used inside AuthProvider."
-    );
-  }
-
-  return context;
 };

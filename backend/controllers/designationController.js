@@ -9,9 +9,11 @@ const authorize = async (req, res) => {
   }
   const [rows] = await db.execute(
     `SELECT 1 FROM role_permissions rp
+     INNER JOIN roles r
+       ON r.id = rp.role_id AND r.tenant_id = ?
      INNER JOIN permissions p ON p.code = rp.permission_code
-     WHERE rp.role_id = ? AND p.code = ? LIMIT 1`,
-    [req.user.role_id, "people.manage"]
+     WHERE r.id = ? AND p.code = ? LIMIT 1`,
+    [req.user.tenant_id, req.user.role_id, "people.manage"]
   );
   if (!rows.length || req.user.data_scope !== "ALL") {
     res.status(403).json({ success: false, message: "You do not have permission to manage designations." });
@@ -20,33 +22,39 @@ const authorize = async (req, res) => {
   return true;
 };
 
-const validId = value => /^\d+$/.test(String(value || "")) && Number(value) > 0;
+const validId = value => /^(?:[1-9]\d*)$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value));
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const hasOnlyKeys = (value, allowed) => isRecord(value) && Object.keys(value).every(key => allowed.includes(key));
+const validOptionalText = (value, max) => value === undefined || value === null || (typeof value === "string" && value.length <= max);
 
-const audit = async (req, action, id, oldValues, newValues) => {
-  try {
-    await logAudit({
-      tenantId: req.user.tenant_id,
-      userId: req.user.user_id,
-      moduleCode: "employee",
-      action,
-      entityType: "designation",
-      entityId: id,
-      oldValues,
-      newValues,
-      ipAddress: req.ip
-    });
-  } catch (error) {
-    console.error("Designation audit error:", error.message);
-  }
+const audit = async (req, action, id, oldValues, newValues, connection = db) => {
+  await logAudit({
+    tenantId: req.user.tenant_id,
+    userId: req.user.user_id,
+    moduleCode: "employee",
+    action,
+    entityType: "designation",
+    entityId: id,
+    oldValues,
+    newValues,
+    ipAddress: req.ip,
+    connection
+  });
 };
 
 const getDesignations = async (req, res) => {
   try {
     if (!(await authorize(req, res))) return;
     const tenantId = req.user.tenant_id;
-    const search = String(req.query.search || "").trim();
+    if (!hasOnlyKeys(req.query, ["search", "department_id", "status"]) ||
+        !validOptionalText(req.query.search, 100) ||
+        !validOptionalText(req.query.department_id, 20) ||
+        !validOptionalText(req.query.status, 10)) {
+      return res.status(400).json({ success: false, message: "Invalid designation search filters." });
+    }
+    const search = (req.query.search || "").trim();
     const departmentId = String(req.query.department_id || "").trim();
-    const status = String(req.query.status || "").toUpperCase();
+    const status = (req.query.status || "").toUpperCase();
 
     if (status && !["ACTIVE", "INACTIVE"].includes(status))
       return res.status(400).json({ success: false, message: "Invalid status." });
@@ -103,133 +111,116 @@ const getDepartmentOptions = async (req, res) => {
 };
 
 const createDesignation = async (req, res) => {
+  let connection; let transactionStarted = false;
   try {
     if (!(await authorize(req, res))) return;
-    const name = String(req.body.designation_name || "").trim();
+    if (!hasOnlyKeys(req.body, ["designation_name", "department_id", "description"]) ||
+        typeof req.body.designation_name !== "string" ||
+        !validOptionalText(req.body.description, 5000)) {
+      return res.status(400).json({ success: false, message: "Invalid designation fields." });
+    }
+    const name = req.body.designation_name.trim();
     const departmentId = req.body.department_id;
-    const description = String(req.body.description || "").trim() || null;
-
-    if (!name || name.length > 100)
-      return res.status(400).json({ success: false, message: "Designation name is required (maximum 100 characters)." });
-    if (!validId(departmentId))
-      return res.status(400).json({ success: false, message: "Select a valid department." });
-    if (description && description.length > 5000)
-      return res.status(400).json({ success: false, message: "Description is too long." });
-
-    const [departments] = await db.execute(
-      "SELECT id FROM departments WHERE tenant_id = ? AND id = ? AND status = 'ACTIVE'",
+    const description = (req.body.description || "").trim() || null;
+    if (!name || name.length > 100) return res.status(400).json({ success: false, message: "Designation name is required (maximum 100 characters)." });
+    if (!validId(departmentId)) return res.status(400).json({ success: false, message: "Select a valid department." });
+    if (description && description.length > 5000) return res.status(400).json({ success: false, message: "Description is too long." });
+    connection = await db.getConnection(); await connection.beginTransaction(); transactionStarted = true;
+    const [departments] = await connection.query(
+      `SELECT id FROM departments WHERE tenant_id = ? AND id = ? AND status = 'ACTIVE' LIMIT 1 FOR UPDATE`,
       [req.user.tenant_id, departmentId]
     );
-    if (!departments.length)
-      return res.status(400).json({ success: false, message: "Selected department is unavailable or inactive." });
-
-    const [result] = await db.execute(
-      `INSERT INTO designations (tenant_id, department_id, designation_name, description, status)
-       VALUES (?, ?, ?, ?, 'ACTIVE')`,
+    if (!departments.length) { await connection.rollback(); transactionStarted = false; return res.status(400).json({ success: false, message: "Selected department is unavailable or inactive." }); }
+    const [result] = await connection.query(
+      `INSERT INTO designations (tenant_id, department_id, designation_name, description, status) VALUES (?, ?, ?, ?, 'ACTIVE')`,
       [req.user.tenant_id, departmentId, name, description]
     );
-    await audit(req, "DESIGNATION_CREATED", result.insertId, null, {
-      department_id: departmentId, designation_name: name, description, status: "ACTIVE"
-    });
-    return res.status(201).json({ success: true, message: "Designation created successfully." });
+    await audit(req, "DESIGNATION_CREATED", result.insertId, null, { department_id: departmentId, designation_name: name, description, status: "ACTIVE" }, connection);
+    await connection.commit(); transactionStarted = false;
+    return res.status(201).json({ success: true, message: "Designation created successfully.", id: result.insertId });
   } catch (error) {
-    if (error.code === "ER_DUP_ENTRY")
-      return res.status(409).json({ success: false, message: "This designation already exists in the selected department." });
+    if (connection && transactionStarted) await connection.rollback();
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ success: false, message: "This designation already exists in the selected department." });
     console.error("Create designation error:", error);
     return res.status(500).json({ success: false, message: "Unable to create designation." });
-  }
+  } finally { if (connection) connection.release(); }
 };
 
 const updateDesignation = async (req, res) => {
+  let connection; let transactionStarted = false;
   try {
     if (!(await authorize(req, res))) return;
-    if (!validId(req.params.id))
-      return res.status(400).json({ success: false, message: "Invalid designation ID." });
-
-    const name = String(req.body.designation_name || "").trim();
+    if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid designation ID." });
+    if (!hasOnlyKeys(req.body, ["designation_name", "department_id", "description"]) ||
+        typeof req.body.designation_name !== "string" ||
+        !validOptionalText(req.body.description, 5000)) {
+      return res.status(400).json({ success: false, message: "Invalid designation fields." });
+    }
+    const name = req.body.designation_name.trim();
     const departmentId = req.body.department_id;
-    const description = String(req.body.description || "").trim() || null;
-
-    if (!name || name.length > 100)
-      return res.status(400).json({ success: false, message: "Designation name is required (maximum 100 characters)." });
-    if (!validId(departmentId))
-      return res.status(400).json({ success: false, message: "Select a valid department." });
-    if (description && description.length > 5000)
-      return res.status(400).json({ success: false, message: "Description is too long." });
-
-    const [existing] = await db.execute(
-      "SELECT * FROM designations WHERE tenant_id = ? AND id = ?",
+    const description = (req.body.description || "").trim() || null;
+    if (!name || name.length > 100) return res.status(400).json({ success: false, message: "Designation name is required (maximum 100 characters)." });
+    if (!validId(departmentId)) return res.status(400).json({ success: false, message: "Select a valid department." });
+    if (description && description.length > 5000) return res.status(400).json({ success: false, message: "Description is too long." });
+    connection = await db.getConnection(); await connection.beginTransaction(); transactionStarted = true;
+    const [existing] = await connection.query(
+      `SELECT * FROM designations WHERE tenant_id = ? AND id = ? LIMIT 1 FOR UPDATE`,
       [req.user.tenant_id, req.params.id]
     );
-    if (!existing.length)
-      return res.status(404).json({ success: false, message: "Designation not found." });
-
-    const [departments] = await db.execute(
-      "SELECT id FROM departments WHERE tenant_id = ? AND id = ? AND status = 'ACTIVE'",
+    if (!existing.length) { await connection.rollback(); transactionStarted = false; return res.status(404).json({ success: false, message: "Designation not found." }); }
+    const [departments] = await connection.query(
+      `SELECT id FROM departments WHERE tenant_id = ? AND id = ? AND status = 'ACTIVE' LIMIT 1 FOR UPDATE`,
       [req.user.tenant_id, departmentId]
     );
-    if (!departments.length)
-      return res.status(400).json({ success: false, message: "Selected department is unavailable or inactive." });
-
-    await db.execute(
-      `UPDATE designations SET department_id = ?, designation_name = ?, description = ?
-       WHERE tenant_id = ? AND id = ?`,
+    if (!departments.length) { await connection.rollback(); transactionStarted = false; return res.status(400).json({ success: false, message: "Selected department is unavailable or inactive." }); }
+    await connection.query(
+      `UPDATE designations SET department_id = ?, designation_name = ?, description = ? WHERE tenant_id = ? AND id = ?`,
       [departmentId, name, description, req.user.tenant_id, req.params.id]
     );
-    await audit(req, "DESIGNATION_UPDATED", req.params.id, existing[0], {
-      department_id: departmentId, designation_name: name, description
-    });
+    await audit(req, "DESIGNATION_UPDATED", req.params.id, existing[0], { department_id: departmentId, designation_name: name, description }, connection);
+    await connection.commit(); transactionStarted = false;
     return res.json({ success: true, message: "Designation updated successfully." });
   } catch (error) {
-    if (error.code === "ER_DUP_ENTRY")
-      return res.status(409).json({ success: false, message: "This designation already exists in the selected department." });
+    if (connection && transactionStarted) await connection.rollback();
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ success: false, message: "This designation already exists in the selected department." });
     console.error("Update designation error:", error);
     return res.status(500).json({ success: false, message: "Unable to update designation." });
-  }
+  } finally { if (connection) connection.release(); }
 };
 
 const updateDesignationStatus = async (req, res) => {
+  let connection; let transactionStarted = false;
   try {
     if (!(await authorize(req, res))) return;
-    if (!validId(req.params.id))
-      return res.status(400).json({ success: false, message: "Invalid designation ID." });
-
-    const status = String(req.body.status || "").toUpperCase();
-    if (!["ACTIVE", "INACTIVE"].includes(status))
-      return res.status(400).json({ success: false, message: "Invalid status." });
-
-    const [rows] = await db.execute(
-      "SELECT * FROM designations WHERE tenant_id = ? AND id = ?",
+    if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid designation ID." });
+    if (!hasOnlyKeys(req.body, ["status"]) || typeof req.body.status !== "string") {
+      return res.status(400).json({ success: false, message: "Invalid status payload." });
+    }
+    const status = req.body.status.toUpperCase();
+    if (!["ACTIVE", "INACTIVE"].includes(status)) return res.status(400).json({ success: false, message: "Invalid status." });
+    connection = await db.getConnection(); await connection.beginTransaction(); transactionStarted = true;
+    const [rows] = await connection.query(
+      `SELECT * FROM designations WHERE tenant_id = ? AND id = ? LIMIT 1 FOR UPDATE`,
       [req.user.tenant_id, req.params.id]
     );
-    if (!rows.length)
-      return res.status(404).json({ success: false, message: "Designation not found." });
-
+    if (!rows.length) { await connection.rollback(); transactionStarted = false; return res.status(404).json({ success: false, message: "Designation not found." }); }
+    if (rows[0].status === status) { await connection.commit(); transactionStarted = false; return res.json({ success: true, message: `Designation is already ${status.toLowerCase()}.` }); }
     if (status === "INACTIVE") {
-      const [assigned] = await db.execute(
-        `SELECT COUNT(*) AS total FROM employees
-         WHERE tenant_id = ? AND designation_id = ?
-         AND employment_status IN ('ACTIVE','PROBATION')`,
+      const [assigned] = await connection.query(
+        `SELECT COUNT(*) AS total FROM employees WHERE tenant_id = ? AND designation_id = ? AND employment_status IN ('ACTIVE','PROBATION')`,
         [req.user.tenant_id, req.params.id]
       );
-      if (Number(assigned[0].total) > 0)
-        return res.status(409).json({
-          success: false,
-          message: "This designation has active or probation employees. Reassign them before deactivating it."
-        });
+      if (Number(assigned[0].total) > 0) { await connection.rollback(); transactionStarted = false; return res.status(409).json({ success: false, message: "This designation has active or probation employees. Reassign them before deactivating it." }); }
     }
-
-    await db.execute(
-      "UPDATE designations SET status = ? WHERE tenant_id = ? AND id = ?",
-      [status, req.user.tenant_id, req.params.id]
-    );
-    await audit(req, status === "ACTIVE" ? "DESIGNATION_ACTIVATED" : "DESIGNATION_DEACTIVATED",
-      req.params.id, rows[0], { status });
+    await connection.query(`UPDATE designations SET status = ? WHERE tenant_id = ? AND id = ?`, [status, req.user.tenant_id, req.params.id]);
+    await audit(req, status === "ACTIVE" ? "DESIGNATION_ACTIVATED" : "DESIGNATION_DEACTIVATED", req.params.id, { status: rows[0].status }, { status }, connection);
+    await connection.commit(); transactionStarted = false;
     return res.json({ success: true, message: `Designation ${status === "ACTIVE" ? "activated" : "deactivated"} successfully.` });
   } catch (error) {
+    if (connection && transactionStarted) await connection.rollback();
     console.error("Update designation status error:", error);
     return res.status(500).json({ success: false, message: "Unable to update designation status." });
-  }
+  } finally { if (connection) connection.release(); }
 };
 
 module.exports = {

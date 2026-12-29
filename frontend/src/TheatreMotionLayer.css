@@ -1,0 +1,261 @@
+/*
+ House of Nikki EMS — Theatre Motion Layer
+ Add this file after existing global styles in frontend/src/main.jsx:
+ import "./TheatreMotionLayer.css";
+ This layer is additive and does not replace module styles or functionality.
+*/
+
+:root {
+  --hn-motion-fast: 160ms;
+  --hn-motion-base: 240ms;
+  --hn-motion-slow: 420ms;
+  --hn-motion-ease: cubic-bezier(.2,.72,.22,1);
+  --hn-theatre-gold: #b69a64;
+  --hn-theatre-ink: #14291f;
+  --hn-theatre-focus: rgba(182,154,100,.34);
+}
+
+html { scroll-behavior: smooth; }
+
+.dashboard-page {
+  isolation: isolate;
+}
+
+.dashboard-sidebar {
+  transform: translateZ(0);
+  transition:
+    box-shadow var(--hn-motion-slow) var(--hn-motion-ease),
+    background-color var(--hn-motion-base) ease;
+}
+
+.dashboard-sidebar::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1px;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(182,154,100,.35), transparent);
+  opacity: .72;
+}
+
+.sidebar-navigation .nav-item,
+.sidebar-navigation .nav-active {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    color var(--hn-motion-base) ease,
+    background-color var(--hn-motion-base) ease,
+    border-color var(--hn-motion-base) ease,
+    box-shadow var(--hn-motion-base) var(--hn-motion-ease),
+    transform var(--hn-motion-base) var(--hn-motion-ease);
+}
+
+.sidebar-navigation .nav-item::before,
+.sidebar-navigation .nav-active::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(100deg, rgba(182,154,100,.16), transparent 72%);
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity var(--hn-motion-base) ease, transform var(--hn-motion-base) var(--hn-motion-ease);
+}
+
+.sidebar-navigation .nav-item:hover::before,
+.sidebar-navigation .nav-active::before {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.sidebar-navigation .nav-item:hover {
+  transform: translateX(3px);
+}
+
+.sidebar-navigation .nav-active {
+  box-shadow: inset 3px 0 0 var(--hn-theatre-gold), 0 5px 18px rgba(20,41,31,.08);
+}
+
+.dashboard-topbar {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: box-shadow var(--hn-motion-base) ease, background-color var(--hn-motion-base) ease;
+}
+
+.dashboard-content {
+  animation: hn-content-arrive 480ms var(--hn-motion-ease) both;
+}
+
+@keyframes hn-content-arrive {
+  from { opacity: 0; transform: translate3d(0, 9px, 0); filter: blur(2px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+}
+
+.page-heading,
+.section-heading {
+  animation: hn-heading-arrive 520ms var(--hn-motion-ease) both;
+}
+
+@keyframes hn-heading-arrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.overview-hero-premium {
+  isolation: isolate;
+  transform: translateZ(0);
+  box-shadow: 0 24px 58px rgba(20,41,31,.16), 0 2px 8px rgba(20,41,31,.08);
+}
+
+.overview-photo-slide {
+  transition: opacity 900ms ease, transform 7s linear, filter 900ms ease;
+  transform: scale(1.035);
+  filter: saturate(.92);
+}
+
+.overview-photo-slide.is-active {
+  transform: scale(1);
+  filter: saturate(1);
+}
+
+.overview-carousel-control-group button {
+  transition: transform var(--hn-motion-fast) var(--hn-motion-ease),
+              background-color var(--hn-motion-base) ease,
+              color var(--hn-motion-base) ease,
+              box-shadow var(--hn-motion-base) ease;
+}
+
+.overview-carousel-control-group button:hover {
+  transform: translateY(-2px);
+}
+
+.overview-carousel-control-group button:active {
+  transform: scale(.94);
+}
+
+.overview-grid > *,
+.dashboard-content .card,
+.dashboard-content [class*="panel"],
+.dashboard-content [class*="tile"] {
+  transition:
+    transform var(--hn-motion-base) var(--hn-motion-ease),
+    box-shadow var(--hn-motion-base) var(--hn-motion-ease),
+    border-color var(--hn-motion-base) ease;
+}
+
+.overview-grid > *:hover,
+.dashboard-content .card:hover,
+.dashboard-content [class*="panel"]:hover,
+.dashboard-content [class*="tile"]:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px rgba(20,41,31,.10);
+}
+
+button, .btn, [role="button"], input, select, textarea, a {
+  transition:
+    color var(--hn-motion-base) ease,
+    background-color var(--hn-motion-base) ease,
+    border-color var(--hn-motion-base) ease,
+    box-shadow var(--hn-motion-base) ease,
+    transform var(--hn-motion-fast) var(--hn-motion-ease);
+}
+
+button:focus-visible,
+.btn:focus-visible,
+[role="button"]:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--hn-theatre-gold) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px var(--hn-theatre-focus) !important;
+}
+
+button:active:not(:disabled),
+.btn:active:not(:disabled),
+[role="button"]:active:not([aria-disabled="true"]) {
+  transform: translateY(1px) scale(.985);
+}
+
+.profile-dropdown,
+.dropdown-menu,
+.modal-content,
+[role="dialog"],
+[role="menu"] {
+  animation: hn-surface-enter 220ms var(--hn-motion-ease) both;
+  transform-origin: top right;
+  box-shadow: 0 22px 58px rgba(20,41,31,.18);
+}
+
+@keyframes hn-surface-enter {
+  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.table,
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+tbody tr {
+  transition: background-color var(--hn-motion-fast) ease, box-shadow var(--hn-motion-fast) ease;
+}
+
+tbody tr:hover {
+  background-color: rgba(182,154,100,.075);
+}
+
+.badge,
+.notification-count-badge {
+  transition: transform var(--hn-motion-base) var(--hn-motion-ease), box-shadow var(--hn-motion-base) ease;
+}
+
+.notification-count-badge {
+  animation: hn-badge-arrive 360ms var(--hn-motion-ease) both;
+}
+
+@keyframes hn-badge-arrive {
+  from { opacity: 0; transform: scale(.72); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Preserve gold as the only selected/focused accent. */
+:where(.nav-active, .active, [aria-current="page"], [aria-selected="true"]) {
+  accent-color: var(--hn-theatre-gold);
+}
+
+@media (hover: none) {
+  .overview-grid > *:hover,
+  .dashboard-content .card:hover,
+  .dashboard-content [class*="panel"]:hover,
+  .dashboard-content [class*="tile"]:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-content { animation-duration: 320ms; }
+  .overview-hero-premium { box-shadow: 0 14px 34px rgba(20,41,31,.13); }
+}
+
+@keyframes hn-org-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes hn-org-modal {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

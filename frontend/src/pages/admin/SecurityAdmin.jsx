@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../../services/api";
 import "./SecurityAdmin.css";
 
-const SCOPES = ["ALL", "BRANCH", "TEAM", "SELF"];
+const SCOPES = ["ALL", "SELF"];
 const STATUSES = ["ACTIVE", "PENDING", "INACTIVE", "REJECTED"];
 
 function Notice({ error, notice }) {
@@ -36,7 +36,15 @@ function UsersPanel() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
+  }, [load]);
 
   const filtered = useMemo(() => users.filter(u =>
     `${u.full_name} ${u.email} ${u.role_name} ${u.employee_code || ""}`.toLowerCase().includes(search.toLowerCase())
@@ -64,19 +72,25 @@ function UsersPanel() {
       <table className="sec-table"><thead><tr>
         <th>User</th><th>Role</th><th>Data scope</th><th>Account status</th><th>Action</th>
       </tr></thead><tbody>
-        {filtered.map(u => <tr key={u.user_id}>
-          <td><strong>{u.full_name}</strong><small>{u.email}</small>{u.employee_code && <small>{u.employee_code}</small>}</td>
-          <td><select value={drafts[u.user_id]?.role_id || ""} onChange={e => updateDraft(u.user_id, "role_id", e.target.value)}>
-            {roles.map(r => <option key={r.id} value={r.id}>{r.role_name}</option>)}
-          </select></td>
-          <td><select value={drafts[u.user_id]?.data_scope || "SELF"} onChange={e => updateDraft(u.user_id, "data_scope", e.target.value)}>
-            {SCOPES.map(s => <option key={s}>{s}</option>)}
-          </select></td>
-          <td><select value={drafts[u.user_id]?.account_status || "PENDING"} onChange={e => updateDraft(u.user_id, "account_status", e.target.value)}>
-            {STATUSES.map(s => <option key={s}>{s}</option>)}
-          </select></td>
-          <td><button className="sec-button sec-primary" disabled={saving === u.user_id} onClick={() => save(u.user_id)}>{saving === u.user_id ? "Saving..." : "Save"}</button></td>
-        </tr>)}
+        {filtered.map(u => {
+          const isAdministrator = u.role_name === "Administrator";
+          const availableRoles = roles.filter(role =>
+            role.role_name !== "Administrator" || isAdministrator
+          );
+          return <tr key={u.user_id}>
+            <td><strong>{u.full_name}</strong><small>{u.email}</small>{u.employee_code && <small>{u.employee_code}</small>}{isAdministrator && <small>Protected system Administrator</small>}</td>
+            <td><select disabled={isAdministrator} value={drafts[u.user_id]?.role_id || ""} onChange={e => updateDraft(u.user_id, "role_id", e.target.value)}>
+              {availableRoles.map(r => <option key={r.id} value={r.id}>{r.role_name}</option>)}
+            </select></td>
+            <td><select disabled={isAdministrator} value={drafts[u.user_id]?.data_scope || "SELF"} onChange={e => updateDraft(u.user_id, "data_scope", e.target.value)}>
+              {SCOPES.map(s => <option key={s}>{s}</option>)}
+            </select></td>
+            <td><select disabled={isAdministrator} value={drafts[u.user_id]?.account_status || "PENDING"} onChange={e => updateDraft(u.user_id, "account_status", e.target.value)}>
+              {STATUSES.map(s => <option key={s}>{s}</option>)}
+            </select></td>
+            <td>{isAdministrator ? <span className="sec-action-tag">Protected</span> : <button className="sec-button sec-primary" disabled={saving === u.user_id} onClick={() => save(u.user_id)}>{saving === u.user_id ? "Saving..." : "Save"}</button>}</td>
+          </tr>;
+        })}
         {!filtered.length && <tr><td colSpan="5" className="sec-empty">No user accounts found.</td></tr>}
       </tbody></table>
     </div>}
@@ -86,6 +100,7 @@ function UsersPanel() {
 function RolesPanel() {
   const [data, setData] = useState({ roles: [], permissions: [], assignments: [] });
   const [selected, setSelected] = useState("");
+  const selectedRef = useRef("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [chosen, setChosen] = useState([]);
@@ -95,24 +110,40 @@ function RolesPanel() {
   const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const r = await api.get("/admin/security/roles");
       const d = r.data;
+      setError("");
       setData(d);
-      const id = selected || String(d.roles?.[0]?.id || "");
+      const preferred = selectedRef.current;
+      const id = d.roles?.some(role => String(role.id) === preferred)
+        ? preferred
+        : String(d.roles?.[0]?.id || "");
+      selectedRef.current = id;
       setSelected(id);
       setChosen((d.assignments || []).filter(x => String(x.role_id) === id).map(x => x.permission_code));
-    } catch (e) { setError(e.response?.data?.message || "Unable to load roles."); }
-    finally { setLoading(false); }
-  }, [selected]);
+    } catch (e) {
+      setError(e.response?.data?.message || "Unable to load roles.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
+  }, [load]);
 
   const current = data.roles.find(r => String(r.id) === selected);
   const protectedRole = !current || Boolean(current.is_system) || current.role_name === "Administrator";
 
   const chooseRole = id => {
+    selectedRef.current = id;
     setSelected(id);
     setChosen(data.assignments.filter(x => String(x.role_id) === id).map(x => x.permission_code));
     setError(""); setNotice("");
@@ -126,9 +157,8 @@ function RolesPanel() {
       const r = await api.post("/admin/security/roles", { role_name: name, description });
       setName(""); setDescription("");
       setNotice("Custom role created.");
+      selectedRef.current = String(r.data.role_id);
       await load();
-      setSelected(String(r.data.role_id));
-      setChosen([]);
     } catch (e) { setError(e.response?.data?.message || "Unable to create role."); }
     finally { setSaving(false); }
   };
@@ -150,6 +180,13 @@ function RolesPanel() {
   }, {});
 
   return <section className="security-panel">
+    <div className="sec-roles-editorial">
+      <div className="sec-roles-editorial-copy">
+        <span>HOUSE OF NIKKI DIGITAL · GOVERNANCE & ACCESS</span>
+        <h2>Clear roles. Responsible access.</h2>
+        <p>Manage organisational roles and the permissions that define each level of access.</p>
+      </div>
+    </div>
     <Notice error={error} notice={notice} />
     <div className="sec-role-layout">
       <div className="sec-role-list">
@@ -199,7 +236,15 @@ function AuditPanel() {
     finally { setLoading(false); }
   }, [search, action, page]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
+  }, [load]);
 
   return <section className="security-panel">
     <div className="sec-toolbar">

@@ -23,3 +23,10 @@ backend/uploads/
 
 # Local database exports
 *.sql
+
+# Keep canonical database schema and versioned migrations in source control.
+!database/*.sql
+!database/migrations/
+!database/migrations/*.sql
+!.env.example
+!**/.env.example

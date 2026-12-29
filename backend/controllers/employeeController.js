@@ -22,18 +22,18 @@ const checkEmployeeModule = async (tenantId, connection = db) => {
   return checkModuleAccess(tenantId, "employee", connection);
 };
 
-const hasPermission = async (roleId, permissionCode, connection = db) => {
+const hasPermission = async (tenantId, roleId, permissionCode, connection = db) => {
   const [rows] = await connection.query(
     `SELECT 1
      FROM role_permissions rp
+     INNER JOIN roles r
+       ON r.id = rp.role_id AND r.tenant_id = ?
      INNER JOIN permissions p
        ON p.code = rp.permission_code
-     WHERE rp.role_id = ?
-       AND p.code = ?
+     WHERE r.id = ? AND p.code = ?
      LIMIT 1`,
-    [roleId, permissionCode]
+    [tenantId, roleId, permissionCode]
   );
-
   return rows.length > 0;
 };
 
@@ -73,6 +73,11 @@ const isValidDate = (value) => {
     !Number.isNaN(date.getTime()) &&
     date.toISOString().slice(0, 10) === value
   );
+};
+
+const isValidIndianMobile = (value) => {
+  if (value === undefined || value === null || value === "") return true;
+  return typeof value === "string" && /^[6-9]\d{9}$/.test(value.trim());
 };
 
 const isValidBody = (body) => {
@@ -161,7 +166,8 @@ const validateReferences = async (
        FROM branches
        WHERE id = ?
          AND tenant_id = ?
-       LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE`,
       [data.branch_id, tenantId]
     );
 
@@ -195,7 +201,8 @@ const validateReferences = async (
        WHERE id = ?
          AND tenant_id = ?
          AND status = 'ACTIVE'
-       LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE`,
       [departmentId, tenantId]
     );
 
@@ -216,7 +223,8 @@ const validateReferences = async (
          AND tenant_id = ?
          AND department_id = ?
          AND status = 'ACTIVE'
-       LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE`,
       [designationId, tenantId, departmentId]
     );
 
@@ -243,6 +251,41 @@ const validateReferences = async (
 
     if (!rows.length) {
       throw new Error("INVALID_REPORTING_MANAGER");
+    }
+
+    // Walk upward from the proposed manager. If the employee being
+    // updated is encountered, this assignment would create a cycle.
+    if (currentEmployeeId) {
+      const [cycleRows] = await connection.query(
+        `WITH RECURSIVE manager_chain (id, reporting_manager_id) AS (
+           SELECT id, reporting_manager_id
+           FROM employees
+           WHERE id = ?
+             AND tenant_id = ?
+
+           UNION DISTINCT
+
+           SELECT e.id, e.reporting_manager_id
+           FROM employees e
+           INNER JOIN manager_chain mc
+             ON e.id = mc.reporting_manager_id
+           WHERE e.tenant_id = ?
+         )
+         SELECT id
+         FROM manager_chain
+         WHERE id = ?
+         LIMIT 1`,
+        [
+          data.reporting_manager_id,
+          tenantId,
+          tenantId,
+          currentEmployeeId
+        ]
+      );
+
+      if (cycleRows.length) {
+        throw new Error("REPORTING_CYCLE");
+      }
     }
   }
 };
@@ -309,8 +352,7 @@ const getEmployees = async (req, res) => {
       });
     }
 
-    const allowed = await hasPermission(
-      req.user.role_id,
+    const allowed = await hasPermission(req.user.tenant_id, req.user.role_id,
       "employee.view"
     );
 
@@ -328,15 +370,41 @@ const getEmployees = async (req, res) => {
       });
     }
 
-    const page = Math.max(
-      parseInt(req.query.page, 10) || 1,
-      1
+    const query = req.query || {};
+    const allowedQueryFields = ["page", "limit", "search", "status"];
+    const unsupportedQueryFields = Object.keys(query).filter(
+      field => !allowedQueryFields.includes(field)
     );
 
-    const limit = Math.min(
-      Math.max(parseInt(req.query.limit, 10) || 10, 1),
-      100
-    );
+    if (unsupportedQueryFields.length) {
+      return res.status(400).json({
+        success: false,
+        message: "Request contains unsupported employee filters.",
+        fields: unsupportedQueryFields
+      });
+    }
+
+    const parsePositiveInteger = (value, fallback, maximum) => {
+      if (value === undefined || value === null || value === "") return fallback;
+      if (
+        (typeof value !== "string" && typeof value !== "number") ||
+        !/^\d+$/.test(String(value))
+      ) return null;
+      const parsed = Number(value);
+      return Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= maximum
+        ? parsed
+        : null;
+    };
+
+    const page = parsePositiveInteger(query.page, 1, 1000000);
+    const limit = parsePositiveInteger(query.limit, 10, 100);
+
+    if (page === null || limit === null) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination values. Page must be positive and limit must be between 1 and 100."
+      });
+    }
 
     const offset = (page - 1) * limit;
 
@@ -347,7 +415,7 @@ const getEmployees = async (req, res) => {
       });
     }
 
-    const conditions = ["e.tenant_id = ?"];
+    const conditions = ["e.tenant_id = ?", "e.archived_at IS NULL"];
     const values = [req.user.tenant_id];
 
     if (req.user.data_scope === "SELF") {
@@ -355,10 +423,17 @@ const getEmployees = async (req, res) => {
       values.push(req.user.user_id);
     }
 
-    const search =
-      typeof req.query.search === "string"
-        ? req.query.search.trim()
-        : "";
+    if (
+      query.search !== undefined &&
+      (typeof query.search !== "string" || query.search.length > 100)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Search must be text and cannot exceed 100 characters."
+      });
+    }
+
+    const search = typeof query.search === "string" ? query.search.trim() : "";
 
     if (search) {
       conditions.push(
@@ -371,10 +446,19 @@ const getEmployees = async (req, res) => {
       values.push(term, term, term);
     }
 
-    const status =
-      typeof req.query.status === "string"
-        ? req.query.status.trim().toUpperCase()
-        : "";
+    if (
+      query.status !== undefined &&
+      (typeof query.status !== "string" || query.status.length > 30)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid employment status filter."
+      });
+    }
+
+    const status = typeof query.status === "string"
+      ? query.status.trim().toUpperCase()
+      : "";
 
     if (status) {
       if (!EMPLOYMENT_STATUSES.includes(status)) {
@@ -461,8 +545,7 @@ const getEmployeeById = async (req, res) => {
       });
     }
 
-    const allowed = await hasPermission(
-      req.user.role_id,
+    const allowed = await hasPermission(req.user.tenant_id, req.user.role_id,
       "employee.view"
     );
 
@@ -556,8 +639,7 @@ const createEmployee = async (req, res) => {
       });
     }
 
-    const allowed = await hasPermission(
-      req.user.role_id,
+    const allowed = await hasPermission(req.user.tenant_id, req.user.role_id,
       "employee.manage"
     );
 
@@ -565,6 +647,23 @@ const createEmployee = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: "Full employee management permission is required."
+      });
+    }
+
+    const allowedCreateFields = [
+      "employee_code", "full_name", "phone", "branch_id", "department_id",
+      "designation_id", "reporting_manager_id", "joining_date",
+      "employment_type", "employment_status", "user_id"
+    ];
+    const unsupportedFields = Object.keys(req.body).filter(
+      field => !allowedCreateFields.includes(field)
+    );
+
+    if (unsupportedFields.length) {
+      return res.status(400).json({
+        success: false,
+        message: "Request contains unsupported employee fields.",
+        fields: unsupportedFields
       });
     }
 
@@ -578,7 +677,8 @@ const createEmployee = async (req, res) => {
       reporting_manager_id,
       joining_date,
       employment_type = "FULL_TIME",
-      employment_status = "ACTIVE"
+      employment_status = "ACTIVE",
+      user_id
     } = req.body;
 
     if (
@@ -603,11 +703,7 @@ const createEmployee = async (req, res) => {
       });
     }
 
-    if (
-      phone !== undefined &&
-      phone !== null &&
-      (typeof phone !== "string" || phone.length > 20)
-    ) {
+    if (!isValidIndianMobile(phone)) {
       return res.status(400).json({
         success: false,
         message: "Invalid phone number."
@@ -632,6 +728,15 @@ const createEmployee = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Invalid joining date. Use YYYY-MM-DD."
+      });
+    }
+
+    const linkedUserId = getOptionalId(user_id);
+
+    if (linkedUserId === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid login account selection."
       });
     }
 
@@ -660,9 +765,34 @@ const createEmployee = async (req, res) => {
 
     await validateReferences(connection, req.user.tenant_id, data);
 
+    if (linkedUserId !== null) {
+      const [accounts] = await connection.query(
+        `SELECT m.user_id
+         FROM memberships m
+         INNER JOIN roles r
+           ON r.id = m.role_id
+          AND r.tenant_id = m.tenant_id
+         LEFT JOIN employees e
+           ON e.tenant_id = m.tenant_id
+          AND e.user_id = m.user_id
+         WHERE m.tenant_id = ?
+           AND m.user_id = ?
+           AND m.account_status = 'ACTIVE'
+           AND r.role_name = 'Employee'
+           AND e.id IS NULL
+         FOR UPDATE`,
+        [req.user.tenant_id, linkedUserId]
+      );
+
+      if (!accounts.length) {
+        throw new Error("EMPLOYEE_ACCOUNT_NOT_ELIGIBLE");
+      }
+    }
+
     const [result] = await connection.query(
       `INSERT INTO employees (
          tenant_id,
+         user_id,
          employee_code,
          full_name,
          phone,
@@ -674,9 +804,10 @@ const createEmployee = async (req, res) => {
          employment_type,
          employment_status
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.user.tenant_id,
+        linkedUserId,
         employee_code.trim(),
         full_name.trim(),
         phone && phone.trim() ? phone.trim() : null,
@@ -729,10 +860,17 @@ const createEmployee = async (req, res) => {
       });
     }
 
+    if (error.message === "EMPLOYEE_ACCOUNT_NOT_ELIGIBLE") {
+      return res.status(409).json({
+        success: false,
+        message: "This login account is no longer eligible for linking. Refresh the form and try again."
+      });
+    }
+
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         success: false,
-        message: "This employee code already exists."
+        message: "This employee code already exists or the selected login account is already linked."
       });
     }
 
@@ -784,8 +922,7 @@ const updateEmployee = async (req, res) => {
       });
     }
 
-    const allowed = await hasPermission(
-      req.user.role_id,
+    const allowed = await hasPermission(req.user.tenant_id, req.user.role_id,
       "employee.manage"
     );
 
@@ -865,10 +1002,7 @@ const updateEmployee = async (req, res) => {
       }
 
       if (field === "phone") {
-        if (
-          value !== null &&
-          (typeof value !== "string" || value.length > 20)
-        ) {
+        if (!isValidIndianMobile(value)) {
           return res.status(400).json({
             success: false,
             message: "Invalid phone number."
@@ -1054,10 +1188,85 @@ const updateEmployee = async (req, res) => {
   }
 };
 
+const archiveEmployee = async (req, res) => {
+  let connection;
+  let transactionStarted = false;
+
+  try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid employee ID." });
+    }
+
+    const moduleEnabled = await checkEmployeeModule(req.user.tenant_id);
+    if (!moduleEnabled) {
+      return res.status(403).json({ success: false, message: "Employee module is not enabled or has expired." });
+    }
+
+    const allowed = await hasPermission(req.user.tenant_id, req.user.role_id, "employee.manage");
+    if (!allowed || req.user.data_scope !== "ALL") {
+      return res.status(403).json({ success: false, message: "Full employee management permission is required." });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [rows] = await connection.query(
+      `SELECT id, employee_code, full_name, archived_at
+       FROM employees
+       WHERE id = ? AND tenant_id = ?
+       FOR UPDATE`,
+      [Number(req.params.id), req.user.tenant_id]
+    );
+
+    if (!rows.length) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ success: false, message: "Employee not found." });
+    }
+
+    if (rows[0].archived_at) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({ success: false, message: "Employee is already archived." });
+    }
+
+    await connection.query(
+      `UPDATE employees
+       SET archived_at = CURRENT_TIMESTAMP, archived_by = ?
+       WHERE id = ? AND tenant_id = ? AND archived_at IS NULL`,
+      [req.user.user_id, Number(req.params.id), req.user.tenant_id]
+    );
+
+    await logAudit({
+      tenantId: req.user.tenant_id,
+      userId: req.user.user_id,
+      action: "EMPLOYEE_ARCHIVED",
+      entityType: "employee",
+      entityId: Number(req.params.id),
+      oldValues: { employee_code: rows[0].employee_code, full_name: rows[0].full_name },
+      newValues: { archived: true },
+      ipAddress: req.ip,
+      connection
+    });
+
+    await connection.commit();
+    transactionStarted = false;
+    return res.status(200).json({ success: true, message: "Employee archived successfully." });
+  } catch (error) {
+    if (transactionStarted && connection) await connection.rollback();
+    console.error("Archive Employee Error:", error);
+    return res.status(500).json({ success: false, message: "Unable to archive employee." });
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
 module.exports = {
   getEmployees,
   getEmployeeById,
   createEmployee,
   updateEmployee,
+  archiveEmployee,
   buildEmployeeAuditChanges
 };

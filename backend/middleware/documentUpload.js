@@ -35,7 +35,13 @@ const storage = multer.diskStorage({
 
 const uploader = multer({
   storage,
-  limits: { fileSize: MAX_FILE_SIZE, files: 1 },
+  limits: {
+    fileSize: MAX_FILE_SIZE,
+    files: 1,
+    fields: 10,
+    fieldSize: 16 * 1024,
+    parts: 12
+  },
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname || "").toLowerCase();
 
@@ -322,5 +328,7 @@ const validateAndScanEmployeeDocument = async (req, res, next) => {
 
 module.exports = {
   uploadEmployeeDocument,
-  validateAndScanEmployeeDocument
+  validateAndScanEmployeeDocument,
+  // Exported for isolated antivirus regression tests; route middleware remains unchanged.
+  scanWithClamAV
 };

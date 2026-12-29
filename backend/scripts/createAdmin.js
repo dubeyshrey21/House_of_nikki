@@ -40,17 +40,15 @@ async function createAdmin() {
 
     const [admins] = await connection.execute(
       `SELECT u.id
-       FROM users u
-       INNER JOIN memberships m ON m.user_id = u.id
-       WHERE m.tenant_id = ?
-       AND m.role_id = ?
-       AND m.account_status = 'ACTIVE'
-       LIMIT 1`,
-      [tenantId, roleId]
+       FROM memberships m
+       INNER JOIN users u ON u.id = m.user_id
+       INNER JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
+       WHERE r.role_name = 'Administrator'
+       LIMIT 1`
     );
 
     if (admins.length > 0) {
-      console.log("An Administrator already exists.");
+      console.log("The system already has its single Administrator account. No additional Administrator can be created.");
       return;
     }
 

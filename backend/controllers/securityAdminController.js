@@ -1,17 +1,32 @@
 const { db } = require("../config/db");
 const { logAudit } = require("../utils/auditLogger");
 
-const hasPermission = async (roleId, code, connection = db) => {
+const isPlainObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const hasOnlyKeys = (value, allowed) => isPlainObject(value) && Object.keys(value).every(key => allowed.includes(key));
+const parseBoundedInteger = (value, fallback, min, max) => {
+  if (value === undefined || value === null || value === "") return fallback;
+  if (!(typeof value === "string" || typeof value === "number")) return null;
+  const raw = String(value);
+  if (!/^\d+$/.test(raw)) return null;
+  const number = Number(raw);
+  return Number.isSafeInteger(number) && number >= min && number <= max ? number : null;
+};
+
+const hasPermission = async (tenantId, roleId, code, connection = db) => {
   const [rows] = await connection.execute(
-    `SELECT 1 FROM role_permissions
-     WHERE role_id = ? AND permission_code = ? LIMIT 1`,
-    [roleId, code]
+    `SELECT 1
+     FROM role_permissions rp
+     INNER JOIN roles r
+       ON r.id = rp.role_id AND r.tenant_id = ?
+     WHERE r.id = ? AND rp.permission_code = ?
+     LIMIT 1`,
+    [tenantId, roleId, code]
   );
   return rows.length > 0;
 };
 
 const authorize = async (req, res, permission) => {
-  if (!await hasPermission(req.user.role_id, permission)) {
+  if (!await hasPermission(req.user.tenant_id, req.user.role_id, permission)) {
     res.status(403).json({ success: false, message: "Permission denied." });
     return false;
   }
@@ -65,8 +80,11 @@ const updateUser = async (req, res) => {
   try {
     if (!await authorize(req, res, "users.manage")) return;
     const userId = Number(req.params.id);
+    if (!hasOnlyKeys(req.body, ["role_id", "data_scope", "account_status"])) {
+      return res.status(400).json({ success: false, message: "Unsupported or invalid user settings." });
+    }
     const { role_id, data_scope, account_status } = req.body;
-    const scopes = ["ALL", "BRANCH", "TEAM", "SELF"];
+    const scopes = ["ALL", "SELF"];
     const statuses = ["PENDING", "ACTIVE", "REJECTED", "INACTIVE"];
     if (!Number.isSafeInteger(userId) || userId <= 0 ||
         !Number.isSafeInteger(Number(role_id)) ||
@@ -103,19 +121,26 @@ const updateUser = async (req, res) => {
     }
 
     const old = rows[0];
-    if (old.role_name === "Administrator" &&
-        (targetRole[0].role_name !== "Administrator" || account_status !== "ACTIVE" || data_scope !== "ALL")) {
-      const [admins] = await connection.execute(
-        `SELECT COUNT(*) AS total FROM memberships m
-         INNER JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
-         WHERE m.tenant_id = ? AND r.role_name = 'Administrator'
-         AND m.account_status = 'ACTIVE' AND m.data_scope = 'ALL'`,
-        [req.user.tenant_id]
-      );
-      if (Number(admins[0].total) <= 1) {
-        await connection.rollback();
-        return res.status(400).json({ success: false, message: "The last active Administrator cannot be restricted or removed." });
-      }
+    const oldIsAdministrator = old.role_name === "Administrator";
+    const newIsAdministrator = targetRole[0].role_name === "Administrator";
+
+    // The system has one protected Administrator identity. It cannot be
+    // assigned to another user, demoted, deactivated, or given limited scope.
+    if (newIsAdministrator && !oldIsAdministrator) {
+      await connection.rollback();
+      return res.status(409).json({
+        success: false,
+        message: "The system already has its single Administrator account. Administrator access cannot be assigned to another user."
+      });
+    }
+
+    if (oldIsAdministrator &&
+        (!newIsAdministrator || account_status !== "ACTIVE" || data_scope !== "ALL")) {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: "The only Administrator account is protected and must remain ACTIVE with ALL organisation access."
+      });
     }
 
     await connection.execute(
@@ -171,10 +196,21 @@ const createRole = async (req, res) => {
   let connection;
   try {
     if (!await authorize(req, res, "roles.manage")) return;
-    const name = String(req.body.role_name || "").trim();
-    const description = String(req.body.description || "").trim();
-    if (name.length < 2 || name.length > 100) {
+    if (!hasOnlyKeys(req.body, ["role_name", "description"]) ||
+        typeof req.body.role_name !== "string" ||
+        (req.body.description !== undefined && typeof req.body.description !== "string")) {
+      return res.status(400).json({ success: false, message: "Invalid role details." });
+    }
+    const name = req.body.role_name.trim();
+    const description = (req.body.description || "").trim();
+    if (name.length < 2 || name.length > 100 || description.length > 500) {
       return res.status(400).json({ success: false, message: "Role name must be 2–100 characters." });
+    }
+    if (name.toLowerCase() === "administrator") {
+      return res.status(400).json({
+        success: false,
+        message: "Administrator is a protected system role and cannot be created as a custom role."
+      });
     }
     connection = await db.getConnection();
     await connection.beginTransaction();
@@ -200,9 +236,11 @@ const updateRolePermissions = async (req, res) => {
   try {
     if (!await authorize(req, res, "roles.manage")) return;
     const roleId = Number(req.params.id);
-    const codes = req.body.permissions;
-    if (!Number.isSafeInteger(roleId) || roleId <= 0 || !Array.isArray(codes) ||
-        codes.some(code => typeof code !== "string") || new Set(codes).size !== codes.length) {
+    const codes = req.body?.permissions;
+    if (!hasOnlyKeys(req.body, ["permissions"]) ||
+        !Number.isSafeInteger(roleId) || roleId <= 0 || !Array.isArray(codes) ||
+        codes.length > 100 || codes.some(code => typeof code !== "string" || code.length < 1 || code.length > 120) ||
+        new Set(codes).size !== codes.length) {
       return res.status(400).json({ success: false, message: "Invalid permission selection." });
     }
     connection = await db.getConnection();
@@ -251,11 +289,19 @@ const updateRolePermissions = async (req, res) => {
 const getAuditLogs = async (req, res) => {
   try {
     if (!await authorize(req, res, "audit.view")) return;
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(10, Number.parseInt(req.query.limit, 10) || 25));
+    if (!hasOnlyKeys(req.query, ["page", "limit", "search", "action"])) {
+      return res.status(400).json({ success: false, message: "Unsupported audit log filter." });
+    }
+    const page = parseBoundedInteger(req.query.page, 1, 1, 1000000);
+    const limit = parseBoundedInteger(req.query.limit, 25, 1, 100);
+    if (page === null || limit === null ||
+        (req.query.search !== undefined && (typeof req.query.search !== "string" || req.query.search.length > 100)) ||
+        (req.query.action !== undefined && (typeof req.query.action !== "string" || req.query.action.length > 100))) {
+      return res.status(400).json({ success: false, message: "Invalid audit log filters." });
+    }
     const offset = (page - 1) * limit;
-    const term = String(req.query.search || "").trim();
-    const action = String(req.query.action || "").trim();
+    const term = (req.query.search || "").trim();
+    const action = (req.query.action || "").trim();
     const where = ["a.tenant_id = ?"];
     const params = [req.user.tenant_id];
     if (term) {

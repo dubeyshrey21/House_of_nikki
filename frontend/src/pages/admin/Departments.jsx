@@ -22,6 +22,7 @@ export default function Departments() {
   const [filter, setFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [actionBusyId, setActionBusyId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [modal, setModal] = useState(false);
@@ -29,11 +30,10 @@ export default function Departments() {
   const [form, setForm] = useState(EMPTY_FORM);
 
   const loadDepartments = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const response = await api.get("/departments");
       setDepartments(response.data.departments || []);
+      setError("");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load departments. Please try again.");
     } finally {
@@ -42,11 +42,23 @@ export default function Departments() {
   }, []);
 
   useEffect(() => {
-    loadDepartments();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadDepartments();
+    });
     api.get("/departments/options")
       .then(response => setEmployees(response.data.employees || []))
       .catch(() => setEmployees([]));
+    return () => {
+      active = false;
+    };
   }, [loadDepartments]);
+
+  const refreshDepartments = () => {
+    setLoading(true);
+    setError("");
+    void loadDepartments();
+  };
 
   const filtered = useMemo(() => departments.filter(item => {
     const term = search.trim().toLowerCase();
@@ -109,6 +121,7 @@ export default function Departments() {
   };
 
   const changeStatus = async item => {
+    if (actionBusyId !== null) return;
     const next = item.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     const confirmed = window.confirm(
       next === "INACTIVE"
@@ -116,15 +129,14 @@ export default function Departments() {
         : `Reactivate ${item.department_name}?`
     );
     if (!confirmed) return;
-    setError("");
-    setNotice("");
+    setActionBusyId(item.id); setError(""); setNotice("");
     try {
       const response = await api.patch(`/departments/${item.id}/status`, { status: next });
       setNotice(response.data.message || "Department status updated.");
       await loadDepartments();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to update department status. Please try again.");
-    }
+    } finally { setActionBusyId(null); }
   };
 
   return (
@@ -157,13 +169,13 @@ export default function Departments() {
       </div>
 
       <div className="dept-toolbar">
-        <div className="dept-search"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search departments, codes or department heads..." /></div>
+        <div className="dept-search"><span>⌕</span><input maxLength={100} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search departments, codes or department heads..." /></div>
         <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter departments by status">
           <option value="ALL">All statuses</option>
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
         </select>
-        <button className="dept-refresh" onClick={loadDepartments} disabled={loading}>↻ Refresh</button>
+        <button className="dept-refresh" onClick={refreshDepartments} disabled={loading}>↻ Refresh</button>
       </div>
 
       <div className="dept-table-panel">
@@ -185,7 +197,7 @@ export default function Departments() {
                   <td><span className="dept-count">{item.employee_count}</span></td>
                   <td><span className="dept-count">{item.designation_count}</span></td>
                   <td><Status value={item.status} /></td>
-                  <td><div className="dept-actions"><button onClick={() => openEdit(item)}>Edit</button><button className={item.status === "ACTIVE" ? "dept-deactivate" : "dept-activate"} onClick={() => changeStatus(item)}>{item.status === "ACTIVE" ? "Deactivate" : "Activate"}</button></div></td>
+                  <td><div className="dept-actions"><button onClick={() => openEdit(item)}>Edit</button><button disabled={actionBusyId === item.id || actionBusyId !== null} className={item.status === "ACTIVE" ? "dept-deactivate" : "dept-activate"} onClick={() => changeStatus(item)}>{item.status === "ACTIVE" ? "Deactivate" : "Activate"}</button></div></td>
                 </tr>)}
               </tbody>
             </table>

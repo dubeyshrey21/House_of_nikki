@@ -2195,7 +2195,7 @@ body {
   min-height: 340px;
   background-image:
     linear-gradient(0deg, rgba(18,35,26,.58), transparent 42%),
-    url("/office-slide-1.jpg");
+    url("/office-slide-1.webp");
   background-position: center;
   background-size: cover;
 }
@@ -2295,19 +2295,19 @@ body {
   animation: hnPhotoCycle 24s infinite;
 }
 .overview-photo-slide.slide-one {
-  background-image: url('/office-slide-1.jpg');
+  background-image: url('/office-slide-1.webp');
   animation-delay: 0s;
 }
 .overview-photo-slide.slide-two {
-  background-image: url('/office-slide-2.jpg');
+  background-image: url('/office-slide-2.webp');
   animation-delay: 6s;
 }
 .overview-photo-slide.slide-three {
-  background-image: url('/office-slide-3.jpg');
+  background-image: url('/office-slide-3.webp');
   animation-delay: 12s;
 }
 .overview-photo-slide.slide-four {
-  background-image: url('/office-slide-4.jpg');
+  background-image: url('/office-slide-4.webp');
   animation-delay: 18s;
 }
 @keyframes hnPhotoCycle {
@@ -2710,14 +2710,14 @@ body {
 
 /* Premium hero: separate photo controls, never over the photograph */
 .overview-photo-controlled {
-  z-index: -2 !important;
+  z-index: 0 !important;
   pointer-events: none;
 }
 .overview-photo-controlled .overview-photo-slide {
   pointer-events: none;
 }
 .overview-hero-premium > .overview-photo-shade {
-  z-index: -1;
+  z-index: 1;
   pointer-events: none;
 }
 .overview-carousel-controls {
@@ -2776,7 +2776,6 @@ body {
   .overview-carousel-control-group { margin-left: auto; }
 }
 
-.overview-carousel-controls { display: none !important; }
 
 
 /* House of Nikki — editorial employee experience */
@@ -2788,7 +2787,7 @@ body {
   display:flex; align-items:center; overflow:hidden;
   margin:0 0 24px; padding:clamp(25px,4vw,44px);
   border:1px solid rgba(182,154,100,.24); border-radius:14px;
-  background-image:linear-gradient(90deg,rgba(17,39,29,.94),rgba(24,49,37,.82) 48%,rgba(24,49,37,.2)),url('/employee-directory-team.jpg');
+  background-image:linear-gradient(90deg,rgba(17,39,29,.94),rgba(24,49,37,.82) 48%,rgba(24,49,37,.2)),url('/dashboard-photos/team-collaboration.webp');
   background-size:cover; background-position:center 48%;
   box-shadow:0 16px 42px rgba(24,40,31,.12);
 }
@@ -2824,7 +2823,7 @@ body {
   align-items:flex-end;overflow:hidden;margin:0 0 23px;
   padding:26px clamp(22px,3vw,38px);
   border:1px solid rgba(182,154,100,.24);border-radius:14px;
-  background-image:linear-gradient(90deg,rgba(18,40,30,.92),rgba(18,40,30,.48) 58%,rgba(18,40,30,.12)),url('/employee-profile-culture.jpg');
+  background-image:linear-gradient(90deg,rgba(18,40,30,.92),rgba(18,40,30,.48) 58%,rgba(18,40,30,.12)),url('/dashboard-photos/colleagues-working.webp');
   background-size:cover;background-position:center 43%;
   box-shadow:0 18px 44px rgba(24,40,31,.15),inset 0 1px rgba(255,255,255,.12);
 }
@@ -2876,5 +2875,2282 @@ body {
   .employee-directory-editorial::after,.employee-profile-editorial-cover::after,
   .employee-profile-heading,.employee-profile-card {
     animation:none!important;transition:none!important
+  }
+}
+
+
+/* HOUSE OF NIKKI — PREMIUM DASHBOARD CARD FINISH */
+
+.overview-section-heading {
+  margin-bottom: 22px;
+  align-items: flex-end;
+}
+
+.overview-section-heading h2 {
+  color: #193629;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(25px, 2.3vw, 31px);
+  font-weight: 400;
+  letter-spacing: -.45px;
+}
+
+.overview-section-heading p {
+  margin-top: 7px;
+  color: #747b72;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.overview-section-heading .live-status {
+  padding: 9px 12px;
+  border: 1px solid rgba(182,154,100,.23);
+  border-radius: 3px;
+  background: #fbfaf6;
+  color: #6d786c;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+}
+
+.overview-section-heading .live-status > span {
+  box-shadow: 0 0 0 4px rgba(113,152,121,.12);
+}
+
+.overview-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.overview-card {
+  isolation: isolate;
+  min-height: 188px;
+  padding: 23px 23px 21px;
+  overflow: hidden;
+  border: 1px solid #e9e7de;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #fffefa 0%, #ffffff 72%, #fbfaf6 100%);
+  box-shadow: 0 3px 12px rgba(25,54,41,.035);
+  transition:
+    transform .32s cubic-bezier(.2,.7,.2,1),
+    border-color .32s ease,
+    box-shadow .32s ease,
+    background .32s ease;
+  animation: hnDashboardCardEnter .58s cubic-bezier(.2,.7,.2,1) both;
+}
+
+.overview-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, #b69a64, #e1d3b5 55%, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .35s ease;
+}
+
+.overview-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -38px;
+  bottom: -55px;
+  width: 130px;
+  height: 130px;
+  border: 1px solid rgba(182,154,100,.09);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(.75);
+  transition: opacity .35s ease, transform .45s ease;
+  pointer-events: none;
+}
+
+.overview-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(182,154,100,.52);
+  background-color: #fffefa;
+  box-shadow: 0 15px 34px rgba(25,54,41,.085);
+}
+
+.overview-card:hover::before {
+  transform: scaleX(1);
+}
+
+.overview-card:hover::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.overview-card:focus-visible {
+  outline: 3px solid rgba(182,154,100,.48);
+  outline-offset: 3px;
+}
+
+.overview-icon {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 17px;
+  border: 1px solid rgba(182,154,100,.28);
+  border-radius: 8px;
+  background: linear-gradient(145deg, #f8f5ed, #f0ebdf);
+  color: #9b8050;
+  font-size: 18px;
+  transition:
+    transform .3s ease,
+    background .3s ease,
+    color .3s ease,
+    border-color .3s ease;
+}
+
+.overview-card:hover .overview-icon {
+  transform: translateY(-2px);
+  border-color: rgba(182,154,100,.55);
+  background: #193629;
+  color: #e1cfaa;
+}
+
+.overview-card-label {
+  margin-bottom: 7px;
+  color: #a18755;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 1.65px;
+}
+
+.overview-card strong {
+  color: #193629;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -.2px;
+  line-height: 1.3;
+}
+
+.overview-card small {
+  max-width: 92%;
+  margin-top: 8px;
+  color: #777e74;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.card-arrow {
+  top: 23px;
+  right: 22px;
+  color: #a68b59;
+  transition: transform .3s ease, color .3s ease;
+}
+
+.overview-card:hover .card-arrow {
+  color: #193629;
+  transform: translate(3px, -3px);
+}
+
+.overview-card:nth-child(2) { animation-delay: .045s; }
+.overview-card:nth-child(3) { animation-delay: .09s; }
+.overview-card:nth-child(4) { animation-delay: .135s; }
+.overview-card:nth-child(5) { animation-delay: .18s; }
+.overview-card:nth-child(6) { animation-delay: .225s; }
+.overview-card:nth-child(7) { animation-delay: .27s; }
+.overview-card:nth-child(8) { animation-delay: .315s; }
+.overview-card:nth-child(9) { animation-delay: .36s; }
+.overview-card:nth-child(10) { animation-delay: .405s; }
+
+@keyframes hnDashboardCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(13px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1100px) {
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+  }
+}
+
+@media (max-width: 650px) {
+  .overview-section-heading {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .overview-section-heading h2 {
+    font-size: 25px;
+  }
+
+  .overview-section-heading .live-status {
+    font-size: 8px;
+    white-space: nowrap;
+  }
+
+  .overview-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .overview-card {
+    min-height: 160px;
+    padding: 20px;
+  }
+
+  .overview-card strong {
+    font-size: 19px;
+  }
+}
+
+@media (hover: none) {
+  .overview-card:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-card,
+  .overview-card::before,
+  .overview-card::after,
+  .overview-icon,
+  .card-arrow {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .overview-card:nth-child(n) {
+    animation: none !important;
+  }
+}
+
+/* =========================================================
+   HOUSE OF NIKKI — PHOTOGRAPHIC EXPERIENCE ENHANCEMENT
+   Existing auth logic, dashboard cards and navigation intact.
+   ========================================================= */
+
+/* AUTH: real workplace photography with a restrained overlay */
+.auth-visual {
+  position: relative;
+  isolation: isolate;
+  background-image:
+    linear-gradient(90deg, rgba(20, 43, 31, .94) 0%, rgba(25, 54, 41, .78) 48%, rgba(20, 43, 31, .48) 100%),
+    linear-gradient(0deg, rgba(15, 32, 23, .45), transparent 55%),
+    url("/office-slide-2.webp");
+  background-size: cover;
+  background-position: center;
+  animation: hnAuthPhotoDrift 24s ease-in-out infinite alternate;
+}
+
+.auth-visual::before {
+  border-color: rgba(235, 218, 181, .18);
+}
+
+.auth-visual::after {
+  border-color: rgba(235, 218, 181, .13);
+}
+
+.visual-content {
+  animation: hnAuthContentEnter .85s cubic-bezier(.2,.7,.2,1) both;
+}
+
+.visual-content h1 {
+  text-shadow: 0 2px 24px rgba(0,0,0,.14);
+}
+
+.visual-content p {
+  max-width: 440px;
+  color: rgba(255,255,255,.82);
+}
+
+.auth-visual > .brand .brand-mark {
+  filter: drop-shadow(0 2px 12px rgba(0,0,0,.12)) !important;
+}
+
+.auth-panel {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(182,154,100,.075), transparent 38%),
+    #f7f6f1;
+}
+
+.auth-form-wrap {
+  animation: hnAuthFormEnter .7s cubic-bezier(.2,.7,.2,1) both;
+}
+
+.auth-form-wrap form input {
+  min-height: 50px;
+}
+
+.primary-button {
+  min-height: 52px;
+  letter-spacing: .15px;
+}
+
+.auth-switch a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* EXISTING DASHBOARD CARDS: subtle contextual photo on the right */
+.overview-card {
+  background-color: #fffefa;
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 43% 100%;
+}
+
+/* Admin workspace cards */
+.overview-card:nth-child(1) {
+  background-image:
+    linear-gradient(90deg, #fffefa 0%, rgba(255,254,250,.98) 46%, rgba(255,254,250,.50) 100%),
+    url("/dashboard-photos/team-collaboration.webp");
+}
+
+.overview-card:nth-child(2) {
+  background-image:
+    linear-gradient(90deg, #fffefa 0%, rgba(255,254,250,.97) 48%, rgba(255,254,250,.46) 100%),
+    url("/dashboard-photos/colleagues-working.webp");
+}
+
+.overview-card:nth-child(3) {
+  background-image:
+    linear-gradient(90deg, #fffefa 0%, rgba(255,254,250,.97) 48%, rgba(255,254,250,.46) 100%),
+    url("/dashboard-photos/team-collaboration.webp");
+}
+
+.overview-card:nth-child(4) {
+  background-image:
+    linear-gradient(90deg, #fffefa 0%, rgba(255,254,250,.97) 48%, rgba(255,254,250,.46) 100%),
+    url("/dashboard-photos/colleagues-working.webp");
+}
+
+.overview-card:nth-child(5) {
+  background-image:
+    linear-gradient(90deg, #fffefa 0%, rgba(255,254,250,.97) 48%, rgba(255,254,250,.46) 100%),
+    url("/dashboard-photos/team-meeting.webp");
+}
+
+.overview-card:nth-child(6) {
+  background-image:
+    linear-gradient(90deg, #fffefa 0%, rgba(255,254,250,.97) 48%, rgba(255,254,250,.46) 100%),
+    url("/dashboard-photos/team-meeting.webp");
+}
+
+.overview-card:nth-child(7) {
+  background-image:
+    linear-gradient(90deg, #fffefa 0%, rgba(255,254,250,.97) 48%, rgba(255,254,250,.46) 100%),
+    url("/dashboard-photos/team-collaboration.webp");
+}
+
+.overview-card:nth-child(8),
+.overview-card:nth-child(9),
+.overview-card:nth-child(10) {
+  background-image:
+    linear-gradient(90deg, #fffefa 0%, rgba(255,254,250,.97) 48%, rgba(255,254,250,.46) 100%),
+    url("/dashboard-photos/team-meeting.webp");
+}
+
+/* Keep text legible and let existing hover effects remain in place */
+.overview-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.overview-card:hover {
+  background-size: 48% 108%;
+  background-position: right center;
+}
+
+@keyframes hnAuthPhotoDrift {
+  from { background-position: 46% 50%; }
+  to { background-position: 56% 50%; }
+}
+
+@keyframes hnAuthContentEnter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hnAuthFormEnter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Tablet and mobile: retain the photographic first impression */
+@media (max-width: 800px) {
+  .auth-page {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+  }
+
+  .auth-visual {
+    display: flex;
+    min-height: 270px;
+    padding: 22px 27px;
+    background-position: center 44%;
+  }
+
+  .auth-visual > .brand {
+    margin-bottom: 8px;
+  }
+
+  .auth-visual > .brand .brand-mark {
+    width: 185px;
+  }
+
+  .visual-content {
+    max-width: 560px;
+    margin: 8px 0 0;
+    padding: 12px 0 16px;
+  }
+
+  .visual-content h1 {
+    max-width: 520px;
+    margin: 10px 0;
+    font-size: clamp(27px, 5vw, 38px);
+  }
+
+  .visual-content p {
+    max-width: 500px;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+
+  .visual-stat {
+    margin-top: 13px;
+    font-size: 11px;
+  }
+
+  .stat-line {
+    margin-bottom: 8px;
+  }
+
+  .visual-footer,
+  .mobile-brand {
+    display: none;
+  }
+
+  .auth-panel {
+    min-height: calc(100vh - 270px);
+    padding: 35px 28px;
+  }
+
+  .auth-panel-footer {
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 560px) {
+  .auth-visual {
+    min-height: 245px;
+    padding: 18px 20px;
+  }
+
+  .auth-visual > .brand .brand-mark {
+    width: 155px;
+  }
+
+  .visual-content {
+    padding: 8px 0 12px;
+  }
+
+  .visual-content .eyebrow {
+    font-size: 8px;
+    letter-spacing: 1.5px;
+  }
+
+  .visual-content h1 {
+    font-size: 27px;
+    letter-spacing: -.6px;
+  }
+
+  .visual-content p {
+    font-size: 11px;
+  }
+
+  .auth-panel {
+    min-height: calc(100vh - 245px);
+    padding: 30px 21px;
+  }
+
+  .form-heading h2 {
+    font-size: 29px;
+  }
+
+  .overview-card {
+    background-size: 38% 100%;
+  }
+
+  .overview-card:hover {
+    background-size: 42% 104%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-visual,
+  .visual-content,
+  .auth-form-wrap {
+    animation: none !important;
+  }
+}
+
+/* HOUSE OF NIKKI — SESSION HISTORY REFINEMENT */
+.session-list {
+  gap: 13px;
+}
+
+.session-history .session-card {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 24px;
+  border: 1px solid #e8e9e3;
+  border-left: 3px solid #b69a64;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #fffefa 0%, #ffffff 75%);
+  box-shadow: 0 3px 14px rgba(25,54,41,.035);
+  transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+}
+
+.session-history .session-card:hover {
+  border-color: #d4c5a4;
+  box-shadow: 0 9px 23px rgba(25,54,41,.07);
+  transform: translateY(-2px);
+}
+
+.session-history .session-card-header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #efeee8;
+}
+
+.session-history .session-card-header h3 {
+  color: #193629;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.2px;
+}
+
+.session-history .session-badges span {
+  padding: 6px 10px;
+  border: 1px solid rgba(25,54,41,.055);
+  font-size: 9px;
+  letter-spacing: .35px;
+}
+
+.session-history .session-details {
+  gap: 19px 22px;
+  padding-top: 18px;
+  border-top: 0;
+}
+
+.session-history .session-detail span {
+  color: #8b9188;
+  letter-spacing: 1px;
+}
+
+.session-history .session-detail strong {
+  color: #3d4d42;
+  font-size: 12px;
+}
+
+.session-history .session-note {
+  border-color: #e9e2d3;
+  border-radius: 7px;
+  background: #f8f6f0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-history .session-card {
+    transition: none;
+  }
+}
+
+/* HOUSE OF NIKKI — FINAL AUTH EXPERIENCE */
+
+.auth-page {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.12fr) minmax(420px, .88fr) !important;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: #f8f7f2;
+}
+
+.auth-page .auth-visual {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: clamp(28px, 4vw, 58px);
+  background: #193629;
+  color: #fff;
+}
+
+.auth-page .auth-visual::before {
+  position: absolute;
+  z-index: -2;
+  inset: -3%;
+  content: "";
+  background-image: url("/office-slide-2.webp");
+  background-position: center;
+  background-size: cover;
+  transform: scale(1.035);
+  animation: hnCinematicPhoto 24s cubic-bezier(.45,.05,.55,.95) infinite alternate;
+  will-change: transform;
+}
+
+.auth-page .auth-visual::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(0deg, rgba(12,28,19,.88) 0%, rgba(12,28,19,.48) 29%, rgba(12,28,19,.04) 67%, rgba(12,28,19,.12) 100%),
+    linear-gradient(90deg, rgba(12,28,19,.22), transparent 72%);
+}
+
+.auth-page .auth-visual > * {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-page .auth-visual > .brand {
+  margin: 0;
+  width: fit-content;
+}
+
+.auth-page .auth-visual > .brand .brand-mark {
+  width: clamp(190px, 19vw, 270px);
+  filter: drop-shadow(0 3px 16px rgba(0,0,0,.22)) !important;
+}
+
+.auth-page .visual-content {
+  width: 100%;
+  max-width: 650px;
+  margin: auto 0 5vh;
+  padding: 0;
+  animation: hnAuthReveal .9s cubic-bezier(.2,.7,.2,1) both;
+}
+
+.auth-page .visual-content .eyebrow {
+  color: #e4c991;
+  font-size: 10px;
+  letter-spacing: 2.8px;
+}
+
+.auth-page .visual-content h1 {
+  max-width: 610px;
+  margin: 21px 0 17px;
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(43px, 4.3vw, 68px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -1.8px;
+  text-shadow: 0 3px 25px rgba(0,0,0,.2);
+}
+
+.auth-page .visual-content p {
+  max-width: 450px;
+  color: rgba(255,255,255,.88);
+  font-size: 14px;
+  line-height: 1.85;
+}
+
+.auth-page .visual-stat {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 13px;
+  margin-top: 30px;
+  padding: 12px 17px;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 5px;
+  background: rgba(20,38,28,.34);
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: .5px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.auth-page .stat-line {
+  width: 27px;
+  height: 2px;
+  margin: 0;
+  background: #d4b77e;
+}
+
+.auth-page .visual-footer {
+  color: rgba(255,255,255,.78);
+  font-size: 9px;
+  letter-spacing: 1.7px;
+}
+
+.auth-page .auth-panel {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(34px, 5vw, 82px);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(182,154,100,.09), transparent 38%),
+    #f8f7f2;
+}
+
+.auth-page .auth-form-wrap {
+  width: 100%;
+  max-width: 430px;
+  margin: auto;
+  animation: hnAuthFormReveal .8s .12s cubic-bezier(.2,.7,.2,1) both;
+}
+
+.auth-page .form-heading {
+  margin-bottom: 35px;
+}
+
+.auth-page .form-heading .eyebrow {
+  margin-bottom: 16px;
+  color: #9a8050;
+  font-size: 10px;
+  letter-spacing: 2.3px;
+}
+
+.auth-page .form-heading h2 {
+  margin: 0 0 12px;
+  color: #193629;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(31px, 2.8vw, 40px);
+  font-weight: 400;
+  line-height: 1.16;
+  letter-spacing: -.9px;
+}
+
+.auth-page .form-heading p {
+  color: #777e75;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.auth-page .auth-form-wrap form {
+  gap: 9px;
+}
+
+.auth-page .auth-form-wrap form label {
+  margin: 10px 0 2px;
+  color: #3b4b40;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.auth-page .auth-form-wrap form input {
+  height: 54px;
+  min-height: 54px;
+  margin-bottom: 7px;
+  padding: 0 16px;
+  border: 1px solid #dedfd6;
+  border-radius: 6px;
+  background: rgba(255,255,255,.88);
+  color: #26352b;
+  font-size: 13px;
+  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease;
+}
+
+.auth-page .auth-form-wrap form input:focus {
+  border-color: #ad9565;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(173,149,101,.13);
+}
+
+.auth-page .primary-button {
+  min-height: 55px;
+  margin-top: 15px;
+  padding: 0 20px;
+  border: 1px solid #193629;
+  border-radius: 6px;
+  background: #193629;
+  box-shadow: 0 5px 15px rgba(25,54,41,.12);
+  font-size: 13px;
+  letter-spacing: .2px;
+  transition: background .25s ease, box-shadow .25s ease, transform .25s ease;
+}
+
+.auth-page .primary-button:hover {
+  transform: translateY(-2px);
+  background: #294735;
+  box-shadow: 0 9px 22px rgba(25,54,41,.18);
+}
+
+.auth-page .auth-switch {
+  margin-top: 27px;
+  color: #777e75;
+  font-size: 12px;
+}
+
+.auth-page .auth-switch a {
+  color: #294735;
+  font-weight: 750;
+  text-underline-offset: 4px;
+}
+
+.auth-page .security-note {
+  justify-content: flex-start;
+  margin-top: 33px;
+  padding-top: 19px;
+  border-top: 1px solid #e8e5db;
+  color: #858a80;
+  font-size: 11px;
+}
+
+.auth-page .security-note span {
+  color: #ad9565;
+}
+
+.auth-page .auth-panel-footer {
+  margin-top: 35px;
+  color: #92958b;
+  font-size: 10px;
+  letter-spacing: .8px;
+}
+
+@keyframes hnCinematicPhoto {
+  0% { transform: scale(1.035) translate3d(0, 0, 0); }
+  100% { transform: scale(1.13) translate3d(-1.2%, -1%, 0); }
+}
+
+@keyframes hnAuthReveal {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hnAuthFormReveal {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@media (max-width: 1000px) {
+  .auth-page {
+    grid-template-columns: minmax(0, 1fr) minmax(370px, .9fr) !important;
+  }
+
+  .auth-page .auth-panel {
+    padding: 38px 32px;
+  }
+
+  .auth-page .visual-content h1 {
+    font-size: clamp(39px, 5vw, 55px);
+  }
+}
+
+@media (max-width: 800px) {
+  .auth-page {
+    display: flex !important;
+    flex-direction: column;
+  }
+
+  .auth-page .auth-visual {
+    display: flex !important;
+    min-height: 340px;
+    min-height: 43svh;
+    padding: 23px 25px;
+  }
+
+  .auth-page .auth-visual > .brand .brand-mark {
+    width: 175px;
+  }
+
+  .auth-page .visual-content {
+    margin: auto 0 15px;
+  }
+
+  .auth-page .visual-content h1 {
+    max-width: 540px;
+    font-size: clamp(32px, 6vw, 46px);
+  }
+
+  .auth-page .visual-content p {
+    font-size: 12px;
+  }
+
+  .auth-page .visual-stat {
+    margin-top: 18px;
+  }
+
+  .auth-page .visual-footer {
+    display: none;
+  }
+
+  .auth-page .auth-panel {
+    min-height: 57svh;
+    padding: 42px 28px;
+  }
+
+  .auth-page .auth-form-wrap {
+    max-width: 500px;
+  }
+
+  .auth-page .mobile-brand {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .auth-page .auth-visual {
+    min-height: 320px;
+    padding: 19px 20px;
+  }
+
+  .auth-page .auth-visual > .brand .brand-mark {
+    width: 150px;
+  }
+
+  .auth-page .visual-content h1 {
+    font-size: 34px;
+  }
+
+  .auth-page .visual-content p {
+    max-width: 340px;
+    font-size: 11px;
+  }
+
+  .auth-page .auth-panel {
+    padding: 35px 22px;
+  }
+
+  .auth-page .form-heading h2 {
+    font-size: 32px;
+  }
+
+  .auth-page .auth-panel-footer {
+    margin-top: 25px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page .auth-visual::before,
+  .auth-page .visual-content,
+  .auth-page .auth-form-wrap {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+
+/* =========================================================
+   HOUSE OF NIKKI — EDITORIAL WORKSPACE CARDS
+   Role-aware real photography / visible image panels
+   ========================================================= */
+
+.overview-grid-admin .overview-card,
+.overview-grid-employee .overview-card {
+  position: relative;
+  isolation: isolate;
+  min-height: 205px;
+  padding: 24px 25px;
+  overflow: hidden;
+  border: 1px solid #e5e2d8;
+  border-radius: 8px;
+  background: linear-gradient(110deg, #fffefa 0%, #fffefa 52%, #f8f6ef 100%);
+  box-shadow: 0 5px 18px rgba(25,54,41,.055);
+  text-align: left;
+  transition:
+    transform .38s cubic-bezier(.2,.7,.2,1),
+    border-color .35s ease,
+    box-shadow .38s ease;
+}
+
+/* Dedicated image panel on the right */
+.overview-grid-admin .overview-card::after,
+.overview-grid-employee .overview-card::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 43%;
+  border-radius: 0 7px 7px 0;
+  background-position: center;
+  background-size: cover;
+  opacity: .96;
+  transform: scale(1.001);
+  transition: transform .65s cubic-bezier(.2,.7,.2,1), opacity .35s ease;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 25%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 25%);
+}
+
+/* Admin card photography */
+.overview-grid-admin .overview-card:nth-child(1)::after {
+  background-image: url("/employee-directory-team.jpg");
+}
+.overview-grid-admin .overview-card:nth-child(2)::after {
+  background-image: url("/branches-reception.jpg");
+}
+.overview-grid-admin .overview-card:nth-child(3)::after {
+  background-image: url("/departments-team.jpg");
+}
+.overview-grid-admin .overview-card:nth-child(4)::after {
+  background-image: url("/designations-leadership.jpg");
+}
+.overview-grid-admin .overview-card:nth-child(5)::after {
+  background-image: url("/documents-records.jpg");
+}
+.overview-grid-admin .overview-card:nth-child(6)::after {
+  background-image: url("/dashboard-photos/team-meeting.webp");
+}
+.overview-grid-admin .overview-card:nth-child(7)::after {
+  background-image: url("/dashboard-photos/colleagues-working.webp");
+}
+.overview-grid-admin .overview-card:nth-child(8)::after,
+.overview-grid-admin .overview-card:nth-child(9)::after {
+  background-image: url("/dashboard-photos/team-collaboration.webp");
+}
+.overview-grid-admin .overview-card:nth-child(10)::after {
+  background-image: url("/communication-team.jpg");
+}
+
+/* Employee card photography */
+.overview-grid-employee .overview-card:nth-child(1)::after {
+  background-image: url("/employee-profile-culture.jpg");
+}
+.overview-grid-employee .overview-card:nth-child(2)::after {
+  background-image: url("/documents-records.jpg");
+}
+.overview-grid-employee .overview-card:nth-child(3)::after {
+  background-image: url("/communication-team.jpg");
+}
+.overview-grid-employee .overview-card:nth-child(4)::after {
+  background-image: url("/dashboard-photos/colleagues-working.webp");
+}
+.overview-grid-employee .overview-card:nth-child(5)::after {
+  background-image: url("/dashboard-photos/team-meeting.webp");
+}
+
+/* Text and controls remain above the image layer */
+.overview-grid-admin .overview-card > *,
+.overview-grid-employee .overview-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+.overview-grid-admin .overview-card .overview-icon,
+.overview-grid-employee .overview-card .overview-icon {
+  margin-bottom: 15px;
+  box-shadow: 0 3px 12px rgba(25,54,41,.07);
+}
+
+.overview-grid-admin .overview-card strong,
+.overview-grid-employee .overview-card strong {
+  max-width: 62%;
+  font-size: 19px;
+  line-height: 1.28;
+}
+
+.overview-grid-admin .overview-card small,
+.overview-grid-employee .overview-card small {
+  max-width: 60%;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.overview-grid-admin .overview-card:hover,
+.overview-grid-employee .overview-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(182,154,100,.7);
+  box-shadow: 0 17px 36px rgba(25,54,41,.12);
+}
+
+.overview-grid-admin .overview-card:hover::after,
+.overview-grid-employee .overview-card:hover::after {
+  opacity: 1;
+  transform: scale(1.075);
+}
+
+.overview-grid-admin .overview-card:focus-visible,
+.overview-grid-employee .overview-card:focus-visible {
+  outline: 3px solid rgba(182,154,100,.55);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1100px) {
+  .overview-grid-admin .overview-card,
+  .overview-grid-employee .overview-card {
+    min-height: 198px;
+  }
+}
+
+@media (max-width: 650px) {
+  .overview-grid-admin .overview-card,
+  .overview-grid-employee .overview-card {
+    min-height: 175px;
+    padding: 19px;
+  }
+
+  .overview-grid-admin .overview-card::after,
+  .overview-grid-employee .overview-card::after {
+    width: 40%;
+  }
+
+  .overview-grid-admin .overview-card strong,
+  .overview-grid-employee .overview-card strong {
+    max-width: 65%;
+    font-size: 18px;
+  }
+
+  .overview-grid-admin .overview-card small,
+  .overview-grid-employee .overview-card small {
+    max-width: 62%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-grid-admin .overview-card,
+  .overview-grid-employee .overview-card,
+  .overview-grid-admin .overview-card::after,
+  .overview-grid-employee .overview-card::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* AUTH LAYOUT REPAIR — reset legacy circular pseudo-elements */
+.auth-page {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.08fr) minmax(400px, .92fr) !important;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+}
+
+.auth-page > .auth-visual,
+.auth-page > .auth-panel {
+  display: flex !important;
+  min-width: 0 !important;
+  width: auto !important;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.auth-page > .auth-visual {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #193629;
+}
+
+.auth-page > .auth-visual::before,
+.auth-page > .auth-visual::after {
+  position: absolute !important;
+  inset: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: auto !important;
+  height: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  content: "";
+  pointer-events: none;
+}
+
+.auth-page > .auth-visual::before {
+  z-index: -2 !important;
+  background: url("/office-slide-2.webp") center / cover no-repeat !important;
+  transform: scale(1.035);
+  animation: hnCinematicPhoto 24s ease-in-out infinite alternate;
+}
+
+.auth-page > .auth-visual::after {
+  z-index: -1 !important;
+  background: linear-gradient(0deg, rgba(12,28,19,.76), rgba(12,28,19,.12) 62%, rgba(12,28,19,.08)) !important;
+}
+
+.auth-page > .auth-panel {
+  position: relative;
+  z-index: 1;
+  justify-content: center;
+  overflow-y: auto;
+  background: #f7f6f1 !important;
+}
+
+.auth-page > .auth-panel > .auth-form-wrap {
+  width: 100%;
+  max-width: 430px;
+  margin: auto;
+}
+
+@media (max-width: 800px) {
+  .auth-page {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: visible;
+  }
+
+  .auth-page > .auth-visual {
+    min-height: 420px;
+    min-height: 48svh;
+    flex: 0 0 auto;
+  }
+
+  .auth-page > .auth-panel {
+    min-height: 52svh;
+    flex: 1 0 auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .auth-page > .auth-visual {
+    min-height: 350px;
+    min-height: 44svh;
+  }
+}
+
+/* AUTH PHOTO — direct background, no pseudo-element layering */
+.auth-page > .auth-visual {
+  position: relative !important;
+  isolation: auto !important;
+  display: flex !important;
+  background-color: #193629 !important;
+  background-image:
+    linear-gradient(
+      0deg,
+      rgba(12,28,19,.68) 0%,
+      rgba(12,28,19,.18) 48%,
+      rgba(12,28,19,.08) 100%
+    ),
+    url("/office-slide-2.webp") !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-position: center center !important;
+}
+
+.auth-page > .auth-visual::before,
+.auth-page > .auth-visual::after {
+  content: none !important;
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-page > .auth-visual {
+    animation: hnAuthPhotoDrift 28s ease-in-out infinite alternate;
+  }
+}
+
+
+/* OVERVIEW — balanced image and content composition */
+.overview-grid-admin .overview-card,
+.overview-grid-employee .overview-card {
+  min-height: 205px !important;
+  padding: 22px 24px !important;
+  background: #fffefa !important;
+  text-align: left;
+}
+
+/* Photo panel: clean, clearly visible, no fading mask */
+.overview-grid-admin .overview-card::after,
+.overview-grid-employee .overview-card::after {
+  z-index: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: auto !important;
+  width: 37% !important;
+  height: 100% !important;
+  border: 0 !important;
+  border-radius: 0 8px 8px 0 !important;
+  opacity: 1 !important;
+  transform: none !important;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.5) 13%, #000 38%) !important;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.5) 13%, #000 38%) !important;
+  transition: filter .45s ease, transform .6s ease !important;
+}
+
+/* Give text a defined column */
+.overview-grid-admin .overview-card > *,
+.overview-grid-employee .overview-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+.overview-grid-admin .overview-card .overview-icon,
+.overview-grid-employee .overview-card .overview-icon {
+  margin-bottom: 12px !important;
+}
+
+.overview-grid-admin .overview-card strong,
+.overview-grid-employee .overview-card strong {
+  display: block;
+  max-width: 59% !important;
+  font-size: 18px !important;
+  line-height: 1.3 !important;
+}
+
+.overview-grid-admin .overview-card small,
+.overview-grid-employee .overview-card small {
+  display: block;
+  max-width: 57% !important;
+  margin-top: 7px;
+  font-size: 11px !important;
+  line-height: 1.55 !important;
+}
+
+.overview-grid-admin .overview-card:hover::after,
+.overview-grid-employee .overview-card:hover::after {
+  opacity: 1 !important;
+  transform: scale(1.035) !important;
+  filter: saturate(1.08) contrast(1.04);
+}
+
+@media (max-width: 650px) {
+  .overview-grid-admin .overview-card,
+  .overview-grid-employee .overview-card {
+    min-height: 180px !important;
+    padding: 18px !important;
+  }
+
+  .overview-grid-admin .overview-card::after,
+  .overview-grid-employee .overview-card::after {
+    width: 35% !important;
+  }
+
+  .overview-grid-admin .overview-card strong,
+  .overview-grid-employee .overview-card strong {
+    max-width: 62% !important;
+    font-size: 17px !important;
+  }
+
+  .overview-grid-admin .overview-card small,
+  .overview-grid-employee .overview-card small {
+    max-width: 60% !important;
+  }
+}
+
+
+/* HOUSE OF NIKKI — DISTINCT REAL-WORKPLACE OVERVIEW PHOTOGRAPHY */
+.overview-grid-admin .overview-card:nth-child(1)::after {
+  background-image: url('/dashboard-photos/hn-team-discussion.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(2)::after {
+  background-image: url('/office-slide-1.webp') !important;
+}
+.overview-grid-admin .overview-card:nth-child(3)::after {
+  background-image: url('/dashboard-photos/hn-team-break.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(4)::after {
+  background-image: url('/designations-leadership.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(5)::after {
+  background-image: url('/dashboard-photos/hn-document-review.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(6)::after {
+  background-image: url('/dashboard-photos/hn-hr-interview.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(7)::after {
+  background-image: url('/dashboard-photos/hn-office-work.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(8)::after {
+  background-image: url('/office-slide-3.webp') !important;
+}
+.overview-grid-admin .overview-card:nth-child(9)::after {
+  background-image: url('/office-team-unsplash.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(10)::after {
+  background-image: url('/communication-team.jpg') !important;
+}
+
+.overview-grid-employee .overview-card:nth-child(1)::after {
+  background-image: url('/employee-profile-culture.jpg') !important;
+}
+.overview-grid-employee .overview-card:nth-child(2)::after {
+  background-image: url('/documents-records.jpg') !important;
+}
+.overview-grid-employee .overview-card:nth-child(3)::after {
+  background-image: url('/dashboard-photos/hn-colleagues-desk.jpg') !important;
+}
+.overview-grid-employee .overview-card:nth-child(4)::after {
+  background-image: url('/office-slide-4.webp') !important;
+}
+.overview-grid-employee .overview-card:nth-child(5)::after {
+  background-image: url('/office-slide-2.webp') !important;
+}
+
+.overview-grid-admin .overview-card::after,
+.overview-grid-employee .overview-card::after {
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+}
+
+/* HOUSE OF NIKKI — GLOBAL UNIQUE PHOTOGRAPHY PASS */
+
+/* Remove old repeated card background layers; photo panels use ::after only. */
+.overview-grid-admin .overview-card,
+.overview-grid-employee .overview-card {
+  background-image: none !important;
+}
+
+/* ADMIN OVERVIEW — 10 different photos */
+.overview-grid-admin .overview-card:nth-child(1)::after {
+  background-image: url('/dashboard-photos/hn-team-discussion.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(2)::after {
+  background-image: url('/dashboard-photos/hn-team-break.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(3)::after {
+  background-image: url('/dashboard-photos/hn-office-lobby.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(4)::after {
+  background-image: url('/dashboard-photos/hn-office-work.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(5)::after {
+  background-image: url('/dashboard-photos/hn-document-review.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(6)::after {
+  background-image: url('/dashboard-photos/hn-colleagues-desk.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(7)::after {
+  background-image: url('/dashboard-photos/hn-overview-07.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(8)::after {
+  background-image: url('/dashboard-photos/hn-overview-08.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(9)::after {
+  background-image: url('/dashboard-photos/hn-overview-09.jpg') !important;
+}
+.overview-grid-admin .overview-card:nth-child(10)::after {
+  background-image: url('/dashboard-photos/hn-overview-10.jpg') !important;
+}
+
+/* EMPLOYEE OVERVIEW — 5 different photos, none shared with Admin */
+.overview-grid-employee .overview-card:nth-child(1)::after {
+  background-image: url('/dashboard-photos/hn-employee-01.jpg') !important;
+}
+.overview-grid-employee .overview-card:nth-child(2)::after {
+  background-image: url('/dashboard-photos/hn-employee-02.jpg') !important;
+}
+.overview-grid-employee .overview-card:nth-child(3)::after {
+  background-image: url('/dashboard-photos/hn-employee-03.jpg') !important;
+}
+.overview-grid-employee .overview-card:nth-child(4)::after {
+  background-image: url('/dashboard-photos/hn-employee-04.jpg') !important;
+}
+.overview-grid-employee .overview-card:nth-child(5)::after {
+  background-image: url('/office-team-unsplash.jpg') !important;
+}
+
+/* Consistent photo treatment */
+.overview-grid-admin .overview-card::after,
+.overview-grid-employee .overview-card::after {
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+}
+
+
+/* PASSWORD RECOVERY */
+.auth-recovery-link {
+  display: flex;
+  justify-content: flex-end;
+  margin: -8px 0 22px;
+  font-size: 12px;
+}
+
+.auth-recovery-link a {
+  color: var(--forest);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-recovery-link a:hover {
+  color: var(--gold);
+  text-decoration: underline;
+}
+
+.auth-form-wrap form .form-success,
+.auth-form-wrap form .form-error {
+  margin-top: 12px;
+}
+
+
+
+/* Final login recovery link alignment */
+.auth-page .auth-recovery-link {
+  display: flex;
+  width: 100%;
+  justify-content: flex-end;
+  align-self: stretch;
+  margin: 0 0 2px;
+  padding: 0 2px;
+  line-height: 1.4;
+  font-size: 12px;
+}
+
+.auth-page .auth-recovery-link a {
+  color: #294735;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.auth-page .auth-recovery-link a:hover {
+  color: #ad9565;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+
+/* =========================================================
+   HOUSE OF NIKKI — CONTROLLED OVERVIEW PHOTO TRANSITIONS
+   React state is the single source of truth for slide changes.
+   ========================================================= */
+
+.overview-photo-carousel .overview-photo-slide {
+  position: absolute !important;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0 !important;
+  transform: scale(1.045);
+  animation: none !important;
+  transition:
+    opacity 950ms cubic-bezier(.22,.61,.36,1),
+    transform 6000ms cubic-bezier(.2,.65,.3,1);
+  pointer-events: none;
+  user-select: none;
+}
+
+.overview-photo-carousel .overview-photo-slide.is-active {
+  z-index: 0;
+  opacity: 1 !important;
+  transform: scale(1) !important;
+  pointer-events: auto;
+}
+
+.overview-photo-carousel {
+  background: #14291f;
+}
+
+.overview-photo-shade {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-photo-carousel .overview-photo-slide,
+  .overview-photo-carousel .overview-photo-slide.is-active {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-photo-slide {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* =========================================================
+   HOUSE OF NIKKI — EDITORIAL WORKSPACE REDESIGN
+   Intentional visual hierarchy, visible photography and
+   role-aware operational content. Existing actions preserved.
+   ========================================================= */
+.dashboard-content {
+  max-width: 1600px;
+  margin-inline: auto;
+  padding-bottom: 64px;
+}
+
+.page-heading {
+  margin-bottom: 30px;
+  animation: hnSectionReveal .65s cubic-bezier(.2,.7,.2,1) both;
+}
+.page-heading h1 {
+  letter-spacing: -.045em;
+  line-height: 1.08;
+}
+.page-heading > div:first-child > p {
+  max-width: 660px;
+  line-height: 1.7;
+}
+.overview-hero.overview-hero-premium {
+  min-height: clamp(390px, 38vw, 520px);
+  margin-bottom: 0;
+  border-radius: 3px;
+  box-shadow: 0 24px 58px rgba(20,41,31,.17);
+}
+.overview-hero-premium .overview-photo-carousel {
+  z-index: 0 !important;
+  overflow: hidden;
+}
+.overview-photo-controlled .overview-photo-slide {
+  z-index: 0;
+  filter: saturate(.9) contrast(1.04);
+  object-position: center 48%;
+}
+.overview-hero-premium > .overview-photo-shade {
+  z-index: 1 !important;
+  background:
+    linear-gradient(90deg, rgba(13,31,23,.92) 0%, rgba(13,31,23,.79) 40%, rgba(13,31,23,.28) 78%, rgba(13,31,23,.12) 100%),
+    linear-gradient(0deg, rgba(9,22,15,.48), transparent 52%);
+}
+.overview-premium-content {
+  z-index: 2;
+  width: min(760px, 78%);
+  padding: clamp(34px, 5vw, 76px);
+  animation: hnSectionReveal .9s .08s cubic-bezier(.2,.7,.2,1) both;
+}
+.overview-premium-content h2 {
+  max-width: 680px;
+  font-size: clamp(34px, 4.3vw, 58px);
+  line-height: 1.04;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.overview-premium-content > p {
+  max-width: 560px;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.overview-carousel-controls {
+  margin: 0 0 44px;
+  padding: 15px 3px 16px;
+  border-bottom-color: rgba(182,154,100,.28);
+}
+.overview-carousel-control-group button {
+  transition: background .22s ease, border-color .22s ease, transform .22s ease;
+}
+.overview-carousel-control-group button:hover {
+  transform: translateY(-2px);
+}
+.overview-carousel-control-group button.overview-carousel-dot {
+  width: 19px;
+  height: 4px;
+  border-radius: 8px;
+}
+.overview-section-heading {
+  margin-bottom: 20px;
+}
+.overview-section-heading h2,
+.overview-pulse-heading h2 {
+  font-size: clamp(25px, 2.5vw, 34px);
+  letter-spacing: -.035em;
+}
+.overview-section-heading p,
+.overview-pulse-heading p {
+  max-width: 650px;
+  line-height: 1.7;
+}
+.overview-grid-admin,
+.overview-grid-employee {
+  gap: 17px;
+  margin-bottom: 58px;
+}
+.overview-grid-admin .overview-card,
+.overview-grid-employee .overview-card {
+  min-height: 210px !important;
+  border-radius: 4px;
+  border-color: rgba(25,54,41,.12);
+  box-shadow: 0 7px 22px rgba(25,54,41,.055);
+  transition: transform .42s cubic-bezier(.2,.7,.2,1), box-shadow .42s ease, border-color .3s ease;
+  animation: hnSectionReveal .6s both;
+}
+.overview-grid-admin .overview-card:nth-child(2n),
+.overview-grid-employee .overview-card:nth-child(2n) { animation-delay: .06s; }
+.overview-grid-admin .overview-card:nth-child(3n),
+.overview-grid-employee .overview-card:nth-child(3n) { animation-delay: .12s; }
+.overview-grid-admin .overview-card::after,
+.overview-grid-employee .overview-card::after {
+  width: 43% !important;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.72) 24%, #000 58%) !important;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.72) 24%, #000 58%) !important;
+  transition: transform .75s cubic-bezier(.2,.7,.2,1), filter .45s ease !important;
+}
+.overview-grid-admin .overview-card:hover,
+.overview-grid-employee .overview-card:hover {
+  transform: translateY(-7px);
+  border-color: rgba(182,154,100,.72);
+  box-shadow: 0 20px 42px rgba(25,54,41,.13);
+}
+.overview-grid-admin .overview-card:hover::after,
+.overview-grid-employee .overview-card:hover::after {
+  transform: scale(1.075) !important;
+  filter: saturate(1.12) contrast(1.04);
+}
+.overview-grid-admin .overview-card strong,
+.overview-grid-employee .overview-card strong {
+  max-width: 62% !important;
+  font-size: 19px !important;
+  letter-spacing: -.02em;
+}
+.overview-grid-admin .overview-card small,
+.overview-grid-employee .overview-card small {
+  max-width: 60% !important;
+  font-size: 12px !important;
+  line-height: 1.65 !important;
+}
+.overview-pulse-section {
+  margin: 4px 0 30px;
+  padding-top: 34px;
+  border-top: 1px solid rgba(25,54,41,.12);
+  animation: hnSectionReveal .75s .12s both;
+}
+.overview-section-kicker {
+  display: block;
+  margin-bottom: 9px;
+  color: #9a8050;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .19em;
+}
+.overview-pulse-heading {
+  margin-bottom: 22px;
+}
+.overview-pulse-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 15px;
+}
+.overview-pulse-card {
+  position: relative;
+  display: flex;
+  min-height: 235px;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow: hidden;
+  padding: 23px 22px 20px;
+  border: 1px solid #e6e3d9;
+  border-radius: 3px;
+  background: #fffefa;
+  color: #26342b;
+  text-align: left;
+  cursor: pointer;
+  transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease, border-color .3s ease;
+}
+.overview-pulse-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(182,154,100,.72);
+  box-shadow: 0 17px 34px rgba(25,54,41,.1);
+}
+.overview-pulse-card:focus-visible {
+  outline: 3px solid rgba(182,154,100,.65);
+  outline-offset: 3px;
+}
+.overview-pulse-index {
+  color: #927d55;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .15em;
+}
+.overview-pulse-value {
+  margin: 17px 0 4px;
+  color: #193629;
+  font-size: 39px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+}
+.overview-pulse-card strong {
+  display: block;
+  margin-top: 20px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+.overview-pulse-value + strong { margin-top: 5px; }
+.overview-pulse-card small {
+  display: block;
+  max-width: 250px;
+  margin-top: 8px;
+  color: #747a71;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.overview-pulse-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 20px;
+  color: #294735;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .04em;
+}
+.overview-pulse-link span {
+  color: #a98e5b;
+  font-size: 17px;
+  transition: transform .25s ease;
+}
+.overview-pulse-card:hover .overview-pulse-link span { transform: translate(3px,-2px); }
+.overview-pulse-feature {
+  background: linear-gradient(145deg, #f2efe5, #fffefa 70%);
+}
+.overview-pulse-photo::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 43%;
+  height: 100%;
+  opacity: .19;
+  background-size: cover;
+  background-position: center;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 75%);
+  mask-image: linear-gradient(90deg, transparent, #000 75%);
+  transition: opacity .4s ease, transform .6s ease;
+}
+.overview-pulse-photo.people::after { background-image: url('/dashboard-photos/hn-team-discussion.jpg'); }
+.overview-pulse-photo.governance::after { background-image: url('/dashboard-photos/hn-document-review.jpg'); }
+.overview-pulse-photo:hover::after { opacity: .3; transform: scale(1.06); }
+.overview-pulse-photo > * { position: relative; z-index: 1; }
+
+/* Shared module surfaces: a consistent visual language beyond Overview. */
+.dashboard-main .section-heading,
+.dashboard-main .module-header,
+.dashboard-main .page-section-heading {
+  align-items: flex-end;
+}
+.dashboard-main .employee-form-card,
+.dashboard-main .session-card,
+.dashboard-main .document-card,
+.dashboard-main .notification-card,
+.dashboard-main .communication-card,
+.dashboard-main .security-card,
+.dashboard-main .branch-card,
+.dashboard-main .department-card,
+.dashboard-main .designation-card {
+  border: 1px solid #e8e5dc;
+  border-radius: 5px;
+  box-shadow: 0 5px 20px rgba(25,54,41,.045);
+}
+.dashboard-main table thead th {
+  background: #f2f0e8;
+  color: #59645b;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.dashboard-main table tbody tr {
+  transition: background .2s ease;
+}
+.dashboard-main table tbody tr:hover { background: #f7f6f0; }
+.dashboard-main input:not([type="checkbox"]),
+.dashboard-main select,
+.dashboard-main textarea {
+  border-color: #dfded4;
+  border-radius: 4px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.dashboard-main input:focus,
+.dashboard-main select:focus,
+.dashboard-main textarea:focus {
+  border-color: #b69a64;
+  box-shadow: 0 0 0 3px rgba(182,154,100,.13);
+  outline: none;
+}
+.dashboard-main button:not(.overview-card):not(.overview-pulse-card) {
+  transition: transform .2s ease, box-shadow .25s ease, background-color .2s ease, border-color .2s ease;
+}
+.dashboard-main button:not(:disabled):not(.overview-card):not(.overview-pulse-card):hover {
+  transform: translateY(-1px);
+}
+
+@keyframes hnSectionReveal {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 1120px) {
+  .overview-pulse-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .overview-hero.overview-hero-premium { min-height: 420px; }
+  .overview-premium-content { width: 100%; padding: 30px 25px; }
+  .overview-premium-content h2 { font-size: clamp(31px,8vw,43px); }
+  .overview-premium-content > p { font-size: 13px; }
+  .overview-carousel-label { display: none; }
+  .overview-carousel-controls { justify-content: center; margin-bottom: 34px; }
+  .overview-pulse-grid { grid-template-columns: 1fr; }
+  .overview-pulse-card { min-height: 205px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-content *,
+  .dashboard-content *::before,
+  .dashboard-content *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+/* =========================================================
+   HOUSE OF NIKKI — GLOBAL GOLD INTERACTION STATES
+   Brand gold: #B69A64. Loaded after Bootstrap and module CSS.
+   Applies consistently to native, Bootstrap and custom controls.
+   ========================================================= */
+:root {
+  --hn-gold: #b69a64;
+  --hn-gold-hover: #a98c55;
+  --hn-gold-soft: #f2ecdf;
+  --hn-gold-focus: rgba(182, 154, 100, .34);
+  --bs-primary: #b69a64;
+  --bs-primary-rgb: 182, 154, 100;
+  --bs-btn-focus-shadow-rgb: 182, 154, 100;
+}
+
+/* Keyboard focus: visible, accessible and brand-consistent. */
+:where(button, [role="button"], a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--hn-gold-focus) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px rgba(182, 154, 100, .12) !important;
+}
+
+/* Pressed/selected buttons and toggle controls. */
+:where(
+  button,
+  [role="button"],
+  [role="tab"],
+  .btn,
+  .nav-link,
+  .dropdown-item
+):where(:active, .active, .selected, [aria-pressed="true"], [aria-selected="true"], [data-state="active"]) {
+  border-color: var(--hn-gold) !important;
+  background-color: var(--hn-gold) !important;
+  color: #19291f !important;
+}
+
+/* Hover feedback remains gold-toned without recolouring destructive intent. */
+:where(button, [role="button"], .btn):not(:disabled):not([aria-disabled="true"]):hover {
+  border-color: var(--hn-gold) !important;
+}
+
+/* Bootstrap primary and outline-primary states. */
+.btn-primary,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary.active,
+.btn-primary.show,
+.btn-primary:focus-visible,
+.btn-check:checked + .btn-primary,
+.btn-check:active + .btn-primary,
+.show > .btn-primary.dropdown-toggle {
+  --bs-btn-bg: var(--hn-gold);
+  --bs-btn-border-color: var(--hn-gold);
+  --bs-btn-hover-bg: var(--hn-gold-hover);
+  --bs-btn-hover-border-color: var(--hn-gold-hover);
+  --bs-btn-active-bg: var(--hn-gold-hover);
+  --bs-btn-active-border-color: var(--hn-gold-hover);
+  --bs-btn-color: #19291f;
+  --bs-btn-hover-color: #19291f;
+  --bs-btn-active-color: #19291f;
+  background-color: var(--hn-gold) !important;
+  border-color: var(--hn-gold) !important;
+  color: #19291f !important;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: #806b43;
+  --bs-btn-border-color: var(--hn-gold);
+  --bs-btn-hover-bg: var(--hn-gold);
+  --bs-btn-hover-border-color: var(--hn-gold);
+  --bs-btn-active-bg: var(--hn-gold);
+  --bs-btn-active-border-color: var(--hn-gold);
+  --bs-btn-active-color: #19291f;
+}
+
+/* Radio, checkbox, switch, range and native accent controls. */
+:where(input[type="checkbox"], input[type="radio"], input[type="range"], progress) {
+  accent-color: var(--hn-gold) !important;
+}
+.form-check-input:checked,
+.form-check-input:indeterminate {
+  background-color: var(--hn-gold) !important;
+  border-color: var(--hn-gold) !important;
+}
+.form-check-input:focus {
+  border-color: var(--hn-gold) !important;
+  box-shadow: 0 0 0 .22rem var(--hn-gold-focus) !important;
+}
+
+/* Selected navigation, tabs, segmented controls and menu items. */
+:where(
+  [role="tab"][aria-selected="true"],
+  [role="option"][aria-selected="true"],
+  [role="menuitemradio"][aria-checked="true"],
+  .nav-link.active,
+  .dropdown-item.active,
+  .dropdown-item:active,
+  .page-item.active .page-link,
+  .list-group-item.active
+) {
+  background-color: var(--hn-gold) !important;
+  border-color: var(--hn-gold) !important;
+  color: #19291f !important;
+}
+
+/* Keep disabled controls clearly disabled, never falsely selected. */
+:where(button, .btn, [role="button"]):disabled,
+:where(button, .btn, [role="button"])[aria-disabled="true"] {
+  cursor: not-allowed !important;
+  opacity: .55;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* Reduced-motion users should not receive animated interaction effects. */
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"], .btn, .nav-link) {
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Layout correction: prevent flex descendants from forcing viewport overflow */
+.dashboard-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: calc(100% - 270px);
+}
+
+.dashboard-content {
+  width: 100%;
+  min-width: 0;
+  max-width: 1600px;
+  box-sizing: border-box;
+}
+
+.dashboard-content > * {
+  min-width: 0;
+}
+
+/* HOUSE OF NIKKI — LIVE DASHBOARD METRICS */
+.dashboard-metrics {
+  margin: 30px 0 34px;
+  animation: hnDashboardMetricsEnter .55s cubic-bezier(.2,.7,.2,1) both;
+}
+
+.dashboard-metrics-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.dashboard-metrics-heading h2 {
+  margin: 5px 0 0;
+  color: #193629;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(23px, 2vw, 29px);
+  font-weight: 400;
+}
+
+.dashboard-metrics-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #777e74;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.dashboard-metrics-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #73977c;
+  box-shadow: 0 0 0 4px rgba(115,151,124,.13);
+  animation: hnMetricPulse 2s ease-in-out infinite;
+}
+
+.dashboard-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.dashboard-metric-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 174px;
+  padding: 19px;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid #e9e5da;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #fffefa, #ffffff 70%, #f8f6ef);
+  box-shadow: 0 4px 16px rgba(25,54,41,.035);
+  transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease;
+  animation: hnDashboardMetricEnter .5s cubic-bezier(.2,.7,.2,1) both;
+}
+
+.dashboard-metric-card:nth-child(2) { animation-delay: .06s; }
+.dashboard-metric-card:nth-child(3) { animation-delay: .12s; }
+.dashboard-metric-card:nth-child(4) { animation-delay: .18s; }
+
+.dashboard-metric-card:hover {
+  transform: translateY(-4px);
+  border-color: #b69a64;
+  box-shadow: 0 14px 28px rgba(25,54,41,.09);
+}
+
+.dashboard-metric-card:focus-visible {
+  outline: 3px solid rgba(182,154,100,.48);
+  outline-offset: 3px;
+}
+
+.dashboard-metric-top {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dashboard-metric-icon {
+  display: grid;
+  width: 37px;
+  height: 37px;
+  place-items: center;
+  border: 1px solid rgba(182,154,100,.3);
+  border-radius: 7px;
+  background: #f5f0e5;
+  color: #9b8050;
+  font-size: 18px;
+}
+
+.dashboard-metric-category {
+  color: #a18755;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 1.3px;
+}
+
+.dashboard-metric-value {
+  margin-top: 14px;
+  color: #193629;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(29px, 3vw, 38px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.dashboard-metric-card strong {
+  margin-top: 5px;
+  color: #354438;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.dashboard-metric-status {
+  margin-top: 9px;
+  color: #8b8e82;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 1px;
+}
+
+.dashboard-metric-status.ready { color: #66846c; }
+.dashboard-metric-status.unavailable { color: #a06d55; }
+
+.dashboard-metric-arrow {
+  position: absolute;
+  right: 17px;
+  bottom: 15px;
+  color: #a68b59;
+  transition: transform .25s ease;
+}
+
+.dashboard-metric-card:hover .dashboard-metric-arrow {
+  transform: translate(3px, -3px);
+}
+
+@keyframes hnDashboardMetricsEnter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hnDashboardMetricEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hnMetricPulse {
+  50% { box-shadow: 0 0 0 7px rgba(115,151,124,.04); }
+}
+
+@media (max-width: 1050px) {
+  .dashboard-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .dashboard-metrics-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .dashboard-metrics-grid { gap: 10px; }
+  .dashboard-metric-card {
+    min-height: 155px;
+    padding: 14px;
+  }
+  .dashboard-metric-category { font-size: 7px; }
+  .dashboard-metric-value { font-size: 29px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-metrics,
+  .dashboard-metric-card,
+  .dashboard-metrics-live-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+
+/* Module 4 platform polish: consistent gold interaction states and accessible motion. */
+:where(button, [role="button"], .nav-link, .overview-card, input, select, textarea) {
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+:where(button, [role="button"], .nav-link, .overview-card):focus-visible {
+  outline: 3px solid rgba(182, 154, 100, .42) !important;
+  outline-offset: 3px;
+  border-color: var(--hn-gold, #b69a64) !important;
+}
+:where(button, [role="button"], .nav-link, .overview-card):active {
+  border-color: var(--hn-gold, #b69a64);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"], .nav-link, .overview-card, input, select, textarea) {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 }

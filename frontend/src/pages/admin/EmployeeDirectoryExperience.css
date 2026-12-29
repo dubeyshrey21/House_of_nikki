@@ -1,0 +1,78 @@
+/* Employee Directory advanced workspace controls — House of Nikki */
+.employee-directory-premium .employee-directory-toolbar {
+  align-items: center;
+}
+.employee-directory-premium .employee-directory-toolbar select,
+.employee-directory-premium .employee-directory-toolbar input,
+.employee-directory-premium .employee-directory-toolbar button,
+.employee-directory-page-size select {
+  min-height: 40px;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease, transform .18s ease;
+}
+.employee-directory-premium .employee-directory-toolbar select:focus-visible,
+.employee-directory-premium .employee-directory-toolbar input:focus-visible,
+.employee-directory-premium .employee-directory-toolbar button:focus-visible,
+.employee-directory-page-size select:focus-visible {
+  outline: 3px solid rgba(182,154,100,.38);
+  outline-offset: 2px;
+  border-color: #b69a64;
+}
+.employee-directory-premium .employee-directory-toolbar button:not(:disabled):hover {
+  border-color: #b69a64;
+  background-color: #fbf8f0;
+  transform: translateY(-1px);
+}
+.employee-directory-premium .employee-directory-toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+.employee-directory-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #7c877d;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.employee-directory-page-size select {
+  min-width: 72px;
+  padding: 8px 10px;
+  border: 1px solid #dedfd7;
+  border-radius: 7px;
+  color: #34453c;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.employee-directory-scope-note {
+  color: #858b81;
+  font-size: 10px;
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .employee-directory-premium .employee-directory-toolbar {
+    align-items: stretch;
+  }
+  .employee-directory-premium .employee-directory-toolbar > input,
+  .employee-directory-premium .employee-directory-toolbar > select,
+  .employee-directory-premium .employee-directory-toolbar > button {
+    flex: 1 1 145px;
+    max-width: none;
+  }
+  .employee-directory-premium .employee-directory-toolbar > input {
+    flex-basis: 100%;
+  }
+  .employee-directory-scope-note {
+    width: 100%;
+    text-align: left;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .employee-directory-premium .employee-directory-toolbar select,
+  .employee-directory-premium .employee-directory-toolbar input,
+  .employee-directory-premium .employee-directory-toolbar button,
+  .employee-directory-page-size select {
+    transition: none;
+  }
+}

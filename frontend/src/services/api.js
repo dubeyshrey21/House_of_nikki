@@ -1,8 +1,15 @@
 
 import axios from "axios";
 
+// VITE_API_BASE_URL should be set to the deployed API URL at build time.
+// Localhost is intentionally a development-only fallback. In production,
+// "/api" expects the frontend host/reverse proxy to route API requests.
+const apiBaseURL =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? "http://localhost:5001/api" : "/api");
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api",
+  baseURL: apiBaseURL,
   headers: {
     "Content-Type": "application/json"
   },

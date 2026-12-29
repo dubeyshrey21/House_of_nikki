@@ -169,7 +169,7 @@
   color: #fff;
   background-image:
     linear-gradient(90deg, rgba(17, 37, 28, .94) 0%, rgba(17, 37, 28, .82) 43%, rgba(17, 37, 28, .16) 100%),
-    url("/departments-team.jpg");
+    url("/dashboard-photos/team-collaboration.webp");
   background-size: cover;
   background-position: center 47%;
   box-shadow: 0 12px 34px rgba(25, 54, 41, .13);
@@ -251,4 +251,66 @@
   .departments-page .dept-visual-banner {
     animation: none;
   }
+}
+
+.departments-page .dept-visual-banner {
+  background-image: linear-gradient(90deg, rgba(20,41,31,.94), rgba(20,41,31,.20)), url('/departments-team.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+/* Theatre Experience — Departments */
+.departments-page { animation: hn-org-enter .48s cubic-bezier(.2,.72,.22,1) both; }
+.departments-page .dept-visual-banner {
+  isolation: isolate; overflow: hidden;
+  box-shadow: 0 22px 54px rgba(20,41,31,.13);
+}
+.departments-page .dept-visual-copy h2 {
+  color: #f7f6f1 !important;
+  text-shadow: 0 2px 14px rgba(0,0,0,.3);
+}
+.departments-page .dept-visual-caption { color: #c8aa70 !important; }
+.departments-page .dept-heading h1 { color: #193629; }
+.departments-page .dept-eyebrow { color: #9c7c43; letter-spacing: .15em; }
+.departments-page .dept-metrics > *,
+.departments-page .dept-table-panel {
+  transition: transform 240ms cubic-bezier(.2,.72,.22,1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.departments-page .dept-metrics > *:hover,
+.departments-page .dept-table-panel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(20,41,31,.09);
+}
+.departments-page .dept-search:focus-within {
+  border-color: #b69a64;
+  box-shadow: 0 0 0 4px rgba(182,154,100,.16);
+}
+.departments-page .dept-table-wrap tbody tr { transition: background-color 160ms ease; }
+.departments-page .dept-table-wrap tbody tr:hover { background: rgba(182,154,100,.075); }
+.departments-page .dept-actions button,
+.departments-page .dept-primary,
+.departments-page .dept-refresh,
+.departments-page .dept-close {
+  transition: transform 160ms cubic-bezier(.2,.72,.22,1), box-shadow 220ms ease, background-color 220ms ease;
+}
+.departments-page .dept-actions button:active,
+.departments-page .dept-primary:active,
+.departments-page .dept-refresh:active { transform: translateY(1px) scale(.985); }
+.departments-page .dept-overlay { backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
+.departments-page .dept-modal { animation: hn-org-modal 220ms cubic-bezier(.2,.72,.22,1) both; }
+
+/* Batch 04: gold search and form focus */
+.departments-page .dept-search:focus-within {
+  border-color: #b69a64;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(182,154,100,.16);
+}
+.departments-page .dept-search input:focus,
+.departments-page .dept-search input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.departments-page :is(input,select,textarea):focus-visible {
+  border-color: #b69a64;
+  outline: 2px solid rgba(182,154,100,.35);
+  outline-offset: 2px;
 }

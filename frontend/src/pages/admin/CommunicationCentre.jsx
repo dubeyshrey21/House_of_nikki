@@ -14,20 +14,32 @@ export default function CommunicationCentre() {
   const [success, setSuccess] = useState("");
 
   const loadRecipients = useCallback(async () => {
-    setLoading(true);
     try {
       const response = await api.get("/notifications/recipients");
       const rows = response.data?.data || [];
       setRecipients(rows);
-      if (employeeId && !rows.some(row => String(row.employee_id) === String(employeeId))) setEmployeeId("");
+      setError("");
+      setEmployeeId(current =>
+        current && !rows.some(row => String(row.employee_id) === String(current))
+          ? ""
+          : current
+      );
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load employee recipients.");
     } finally {
       setLoading(false);
     }
-  }, [employeeId]);
+  }, []);
 
-  useEffect(() => { loadRecipients(); }, [loadRecipients]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadRecipients();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadRecipients]);
 
   const submit = async event => {
     event.preventDefault();
@@ -43,7 +55,7 @@ export default function CommunicationCentre() {
         employee_id: Number(employeeId), title: title.trim(),
         message: message.trim(), notification_type: type
       });
-      setSuccess(response.data?.message || "Notification sent.");
+      setSuccess(response.data?.message || "In-app notification created.");
       setTitle("");
       setMessage("");
       setType("INFO");
@@ -100,8 +112,8 @@ export default function CommunicationCentre() {
         </form>
       </div>
       <div className="communication-note">
-        <strong>Email and official letters</strong>
-        <p>In-app delivery is active. Official email delivery and generated HR letters require an email provider and verified sender identity to be configured first.</p>
+        <strong>Delivery channels</strong>
+        <p>In-app delivery is saved immediately. Email is queued separately when the recipient address and email queue are available; actual delivery depends on the configured email worker and sender provider. Official HR letters are a separate workflow.</p>
       </div>
     </section>
   );

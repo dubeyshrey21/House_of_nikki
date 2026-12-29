@@ -1,0 +1,383 @@
+const fs = require("fs");
+const path = require("path");
+const { db } = require("../config/db");
+const { logAudit } = require("../utils/auditLogger");
+
+const uploadDir = path.resolve(__dirname, "..", "private_uploads", "employee-documents");
+const validId = value => /^\d+$/.test(String(value || "")) &&
+  Number.isSafeInteger(Number(value)) && Number(value) > 0;
+
+const permission = async (roleId, code) => {
+  const [rows] = await db.execute(
+    `SELECT 1 FROM role_permissions rp
+     INNER JOIN permissions p ON p.code = rp.permission_code
+     WHERE rp.role_id = ? AND p.code = ? LIMIT 1`,
+    [roleId, code]
+  );
+  return rows.length > 0;
+};
+
+const audit = async (req, action, id, oldValues = null, newValues = null) => {
+  try {
+    await logAudit({
+      tenantId: req.user.tenant_id,
+      userId: req.user.user_id,
+      moduleCode: "employee",
+      action,
+      entityType: "employee_document",
+      entityId: id,
+      oldValues,
+      newValues,
+      ipAddress: req.ip
+    });
+  } catch (error) {
+    console.error("Document audit log error:", error.message);
+  }
+};
+
+const canAccessEmployee = async (req, employeeId) => {
+  const conditions = ["id = ?", "tenant_id = ?"];
+  const values = [employeeId, req.user.tenant_id];
+  if (req.user.data_scope === "SELF") {
+    conditions.push("user_id = ?");
+    values.push(req.user.user_id);
+  }
+  const [rows] = await db.execute(
+    `SELECT id FROM employees WHERE ${conditions.join(" AND ")} LIMIT 1`,
+    values
+  );
+  return rows.length > 0;
+};
+
+const safeStoredPath = stored => {
+  const resolved = path.resolve(uploadDir, path.basename(stored || ""));
+  return resolved.startsWith(uploadDir + path.sep) ? resolved : null;
+};
+
+const getDocuments = async (req, res) => {
+  try {
+    if (!(await permission(req.user.role_id, "employee.view"))) {
+      return res.status(403).json({ success: false, message: "You do not have permission to view employee documents." });
+    }
+    if (!["ALL", "SELF"].includes(req.user.data_scope)) {
+      return res.status(403).json({ success: false, message: "Your data scope is not supported for document access. Contact your administrator." });
+    }
+
+    const conditions = ["d.tenant_id = ?"];
+    const values = [req.user.tenant_id];
+
+    if (req.user.data_scope === "SELF") {
+      conditions.push("e.user_id = ?");
+      values.push(req.user.user_id);
+    }
+
+    if (req.query.employee_id) {
+      if (!validId(req.query.employee_id)) {
+        return res.status(400).json({ success: false, message: "Invalid employee selection." });
+      }
+      conditions.push("d.employee_id = ?");
+      values.push(Number(req.query.employee_id));
+    }
+
+    if (req.query.status) {
+      const status = String(req.query.status).toUpperCase();
+      if (!["PENDING", "VERIFIED", "REJECTED"].includes(status)) {
+        return res.status(400).json({ success: false, message: "Invalid verification status." });
+      }
+      conditions.push("d.verification_status = ?");
+      values.push(status);
+    }
+
+    const search = String(req.query.search || "").trim();
+    if (search) {
+      conditions.push("(d.document_name LIKE ? OR d.document_type LIKE ? OR e.full_name LIKE ? OR e.employee_code LIKE ?)");
+      const term = `%${search}%`;
+      values.push(term, term, term, term);
+    }
+
+    const [documents] = await db.execute(
+      `SELECT d.id, d.employee_id, d.document_type, d.document_name,
+        d.file_type, d.file_size, d.verification_status, d.uploaded_at,
+        d.updated_at, e.full_name AS employee_name, e.employee_code,
+        u.full_name AS uploaded_by_name, v.full_name AS verified_by_name
+       FROM employee_documents d
+       INNER JOIN employees e ON e.id = d.employee_id AND e.tenant_id = d.tenant_id
+       LEFT JOIN users u ON u.id = d.uploaded_by
+       LEFT JOIN users v ON v.id = d.verified_by
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY d.uploaded_at DESC`,
+      values
+    );
+
+    return res.json({ success: true, documents });
+  } catch (error) {
+    console.error("Get documents error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load employee documents." });
+  }
+};
+
+const uploadDocument = async (req, res) => {
+  let storedPath = null;
+  try {
+    if (!(await permission(req.user.role_id, "employee.manage")) || req.user.data_scope !== "ALL") {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(403).json({ success: false, message: "You do not have permission to upload employee documents." });
+    }
+
+    const employeeId = req.body.employee_id;
+    const documentType = String(req.body.document_type || "").trim();
+    const documentName = String(req.body.document_name || "").trim();
+
+    if (!validId(employeeId) || !documentType || documentType.length > 100 ||
+        !documentName || documentName.length > 255 || !req.file) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ success: false, message: "Select an employee, document type, document name and file." });
+    }
+
+    if (!(await canAccessEmployee(req, Number(employeeId)))) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(404).json({ success: false, message: "Employee not found in your organisation." });
+    }
+
+    const buffer = await fs.promises.readFile(req.file.path);
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const validSignature =
+      (ext === ".pdf" && buffer.subarray(0, 5).toString() === "%PDF-") ||
+      ((ext === ".jpg" || ext === ".jpeg") && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
+      (ext === ".png" && buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ||
+      (ext === ".docx" && buffer[0] === 0x50 && buffer[1] === 0x4b);
+
+    if (!validSignature) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ success: false, message: "The file content does not match its file type." });
+    }
+
+    storedPath = path.basename(req.file.filename);
+    const [result] = await db.execute(
+      `INSERT INTO employee_documents
+       (tenant_id, employee_id, document_type, document_name, file_path,
+        file_type, file_size, uploaded_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [req.user.tenant_id, Number(employeeId), documentType, documentName,
+       storedPath, req.file.mimetype, req.file.size, req.user.user_id]
+    );
+
+    await audit(req, "EMPLOYEE_DOCUMENT_UPLOADED", result.insertId, null, {
+      employee_id: Number(employeeId), document_type: documentType,
+      document_name: documentName, file_size: req.file.size
+    });
+
+    return res.status(201).json({ success: true, message: "Document uploaded successfully.", id: result.insertId });
+  } catch (error) {
+    if (req.file) fs.unlink(req.file.path, () => {});
+    console.error("Upload document error:", error);
+    return res.status(500).json({ success: false, message: "Unable to upload the document." });
+  }
+};
+
+const downloadDocument = async (req, res) => {
+  try {
+    if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid document ID." });
+    if (!(await permission(req.user.role_id, "employee.view"))) {
+      return res.status(403).json({ success: false, message: "You do not have permission to view documents." });
+    }
+    if (!["ALL", "SELF"].includes(req.user.data_scope)) {
+      return res.status(403).json({ success: false, message: "Your data scope is not supported for document access. Contact your administrator." });
+    }
+
+    const [rows] = await db.execute(
+      `SELECT d.*, e.user_id AS employee_user_id
+       FROM employee_documents d
+       INNER JOIN employees e ON e.id = d.employee_id AND e.tenant_id = d.tenant_id
+       WHERE d.id = ? AND d.tenant_id = ? LIMIT 1`,
+      [Number(req.params.id), req.user.tenant_id]
+    );
+    if (!rows.length || (req.user.data_scope === "SELF" && Number(rows[0].employee_user_id) !== Number(req.user.user_id))) {
+      return res.status(404).json({ success: false, message: "Document not found." });
+    }
+
+    const filePath = safeStoredPath(rows[0].file_path);
+    if (!filePath || !fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, message: "The stored file is unavailable." });
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    const types = { ".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+    res.setHeader("Content-Type", types[ext] || "application/octet-stream");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Content-Disposition", `attachment; filename="employee-document-${rows[0].id}${ext}"`);
+    return res.sendFile(filePath);
+  } catch (error) {
+    console.error("Download document error:", error);
+    return res.status(500).json({ success: false, message: "Unable to download the document." });
+  }
+};
+
+
+const updateDocument = async (req, res) => {
+  try {
+    if (!validId(req.params.id)) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ success: false, message: "Invalid document ID." });
+    }
+
+    if (!(await permission(req.user.role_id, "employee.manage")) || req.user.data_scope !== "ALL") {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(403).json({ success: false, message: "You do not have permission to edit documents." });
+    }
+
+    const employeeId = req.body.employee_id;
+    const documentType = String(req.body.document_type || "").trim();
+    const documentName = String(req.body.document_name || "").trim();
+
+    if (!validId(employeeId) || !documentType || documentType.length > 100 ||
+        !documentName || documentName.length > 255) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ success: false, message: "Select an employee, document category and document name." });
+    }
+
+    if (!(await canAccessEmployee(req, Number(employeeId)))) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(404).json({ success: false, message: "Employee not found." });
+    }
+
+    const [rows] = await db.execute(
+      "SELECT * FROM employee_documents WHERE id = ? AND tenant_id = ? LIMIT 1",
+      [Number(req.params.id), req.user.tenant_id]
+    );
+
+    if (!rows.length) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(404).json({ success: false, message: "Document not found." });
+    }
+
+    const old = rows[0];
+    let filePath = old.file_path;
+    let fileType = old.file_type;
+    let fileSize = old.file_size;
+    let replacementPath = null;
+
+    if (req.file) {
+      const buffer = await fs.promises.readFile(req.file.path);
+      const ext = path.extname(req.file.originalname).toLowerCase();
+
+      const validSignature =
+        (ext === ".pdf" && buffer.subarray(0, 5).toString() === "%PDF-") ||
+        ((ext === ".jpg" || ext === ".jpeg") && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
+        (ext === ".png" && buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ||
+        (ext === ".docx" && buffer[0] === 0x50 && buffer[1] === 0x4b);
+
+      if (!validSignature) {
+        fs.unlink(req.file.path, () => {});
+        return res.status(400).json({ success: false, message: "The file content does not match its file type." });
+      }
+
+      replacementPath = path.basename(req.file.filename);
+      filePath = replacementPath;
+      fileType = req.file.mimetype;
+      fileSize = req.file.size;
+    }
+
+    await db.execute(
+      `UPDATE employee_documents SET
+       employee_id = ?, document_type = ?, document_name = ?,
+       file_path = ?, file_type = ?, file_size = ?,
+       verification_status = CASE WHEN ? IS NOT NULL THEN 'PENDING' ELSE verification_status END,
+       verified_by = CASE WHEN ? IS NOT NULL THEN NULL ELSE verified_by END
+       WHERE id = ? AND tenant_id = ?`,
+      [
+        Number(employeeId), documentType, documentName,
+        filePath, fileType, fileSize,
+        replacementPath, replacementPath,
+        Number(req.params.id), req.user.tenant_id
+      ]
+    );
+
+    if (replacementPath) {
+      const oldPath = safeStoredPath(old.file_path);
+      if (oldPath) await fs.promises.unlink(oldPath).catch(() => {});
+    }
+
+    await audit(req, "EMPLOYEE_DOCUMENT_UPDATED", Number(req.params.id),
+      { employee_id: old.employee_id, document_type: old.document_type, document_name: old.document_name },
+      { employee_id: Number(employeeId), document_type: documentType, document_name: documentName, file_replaced: Boolean(replacementPath) });
+
+    return res.json({
+      success: true,
+      message: replacementPath
+        ? "Document and file updated. Replacement is pending verification."
+        : "Document details updated successfully."
+    });
+  } catch (error) {
+    if (req.file) fs.unlink(req.file.path, () => {});
+    console.error("Update document error:", error);
+    return res.status(500).json({ success: false, message: "Unable to update the document." });
+  }
+};
+
+const updateVerification = async (req, res) => {
+  try {
+    if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid document ID." });
+    if (!(await permission(req.user.role_id, "employee.documents.verify")) || req.user.data_scope !== "ALL") {
+      return res.status(403).json({ success: false, message: "You do not have permission to verify documents." });
+    }
+
+    const status = String(req.body.status || "").toUpperCase();
+    if (!["PENDING", "VERIFIED", "REJECTED"].includes(status)) {
+      return res.status(400).json({ success: false, message: "Choose a valid verification status." });
+    }
+
+    const [rows] = await db.execute(
+      "SELECT id, verification_status FROM employee_documents WHERE id = ? AND tenant_id = ? LIMIT 1",
+      [Number(req.params.id), req.user.tenant_id]
+    );
+    if (!rows.length) return res.status(404).json({ success: false, message: "Document not found." });
+
+    await db.execute(
+      `UPDATE employee_documents SET verification_status = ?,
+       verified_by = ? WHERE id = ? AND tenant_id = ?`,
+      [status, status === "PENDING" ? null : req.user.user_id, Number(req.params.id), req.user.tenant_id]
+    );
+
+    await audit(req, "EMPLOYEE_DOCUMENT_VERIFICATION_UPDATED", Number(req.params.id),
+      { verification_status: rows[0].verification_status }, { verification_status: status });
+
+    return res.json({ success: true, message: "Document verification status updated." });
+  } catch (error) {
+    console.error("Verify document error:", error);
+    return res.status(500).json({ success: false, message: "Unable to update document verification." });
+  }
+};
+
+const deleteDocument = async (req, res) => {
+  try {
+    if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid document ID." });
+    if (!(await permission(req.user.role_id, "employee.manage")) || req.user.data_scope !== "ALL") {
+      return res.status(403).json({ success: false, message: "You do not have permission to delete documents." });
+    }
+
+    const [rows] = await db.execute(
+      "SELECT id, file_path, document_name FROM employee_documents WHERE id = ? AND tenant_id = ? LIMIT 1",
+      [Number(req.params.id), req.user.tenant_id]
+    );
+    if (!rows.length) return res.status(404).json({ success: false, message: "Document not found." });
+
+    await db.execute("DELETE FROM employee_documents WHERE id = ? AND tenant_id = ?",
+      [Number(req.params.id), req.user.tenant_id]);
+
+    const filePath = safeStoredPath(rows[0].file_path);
+    if (filePath) await fs.promises.unlink(filePath).catch(() => {});
+
+    await audit(req, "EMPLOYEE_DOCUMENT_DELETED", Number(req.params.id),
+      { document_name: rows[0].document_name }, null);
+
+    return res.json({ success: true, message: "Document deleted successfully." });
+  } catch (error) {
+    console.error("Delete document error:", error);
+    return res.status(500).json({ success: false, message: "Unable to delete the document." });
+  }
+};
+
+module.exports = { getDocuments, uploadDocument, downloadDocument, updateDocument, updateVerification, deleteDocument };

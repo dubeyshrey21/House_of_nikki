@@ -1,12 +1,17 @@
 const { db } = require("../config/db");
 const { logAudit } = require("../utils/auditLogger");
+const { checkModuleAccess } = require("../utils/moduleAccess");
 
-const hasPermission = async (roleId, code, connection = db) => {
+const hasPermission = async (tenantId, roleId, code, connection = db) => {
   const [rows] = await connection.query(
-    `SELECT 1 FROM role_permissions rp
+    `SELECT 1
+     FROM role_permissions rp
+     INNER JOIN roles r
+       ON r.id = rp.role_id AND r.tenant_id = ?
      INNER JOIN permissions p ON p.code = rp.permission_code
-     WHERE rp.role_id = ? AND p.code = ? LIMIT 1`,
-    [roleId, code]
+     WHERE r.id = ? AND p.code = ?
+     LIMIT 1`,
+    [tenantId, roleId, code]
   );
   return rows.length > 0;
 };
@@ -16,8 +21,100 @@ const validId = value =>
   Number.isSafeInteger(Number(value)) &&
   Number(value) > 0;
 
+const isValidIndianMobile = value =>
+  typeof value === "string" && /^[6-9]\d{9}$/.test(value.trim());
+
+const isValidISODate = value => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const isRealDate = date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  return isRealDate && date <= today;
+};
+
+const validateEmployeeProfilePayload = body => {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return "Invalid profile data.";
+  }
+
+  const bodyKeys = Object.keys(body);
+  if (bodyKeys.some(key => !["profile", "emergency_contacts"].includes(key))) {
+    return "Unsupported employee profile field provided.";
+  }
+
+  const profile = body.profile ?? {};
+  const contacts = body.emergency_contacts;
+  const allowedProfileKeys = new Set([
+    "alternate_email", "date_of_birth", "gender", "address", "work_location"
+  ]);
+  if (Object.keys(profile).some(key => !allowedProfileKeys.has(key))) {
+    return "Unsupported personal information field provided.";
+  }
+
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
+    return "Invalid personal information.";
+  }
+  if (!Array.isArray(contacts) || contacts.length > 10) {
+    return "Provide a valid emergency contact list (maximum 10).";
+  }
+
+  const alternateEmail = profile.alternate_email ?? "";
+  const dob = profile.date_of_birth ?? "";
+  const gender = profile.gender ?? "";
+  const address = profile.address ?? "";
+  const workLocation = profile.work_location ?? "";
+
+  if (typeof alternateEmail !== "string" ||
+      (alternateEmail.trim() && (alternateEmail.length > 190 ||
+       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(alternateEmail.trim())))) {
+    return "Enter a valid alternate email address.";
+  }
+  if (dob !== "" && !isValidISODate(dob)) {
+    return "Enter a valid date of birth that is not in the future.";
+  }
+  if (typeof gender !== "string" || gender.length > 30 ||
+      (gender && !["Female", "Male", "Non-binary", "Prefer not to say"].includes(gender))) {
+    return "Select a valid gender option.";
+  }
+  if (typeof workLocation !== "string" || workLocation.length > 150) {
+    return "Work location must be 150 characters or fewer.";
+  }
+  if (typeof address !== "string" || address.length > 5000) {
+    return "Address must be 5,000 characters or fewer.";
+  }
+
+  for (const contact of contacts) {
+    if (!contact || typeof contact !== "object" || Array.isArray(contact) ||
+        Object.keys(contact).some(key => !["id", "contact_name", "relationship", "phone", "alternate_phone"].includes(key)) ||
+        (contact.id !== undefined && !validId(contact.id)) ||
+        typeof contact.contact_name !== "string" ||
+        !contact.contact_name.trim() || contact.contact_name.trim().length > 100 ||
+        typeof contact.relationship !== "string" ||
+        !contact.relationship.trim() || contact.relationship.trim().length > 50 ||
+        !isValidIndianMobile(contact.phone) ||
+        (contact.alternate_phone !== undefined &&
+         contact.alternate_phone !== null &&
+         contact.alternate_phone !== "" &&
+         !isValidIndianMobile(contact.alternate_phone))) {
+      return "Check emergency contacts: enter a name, relationship and valid 10-digit phone number.";
+    }
+  }
+
+  return null;
+};
+
 const employeeAccess = async (req, res, permission) => {
-  const allowed = await hasPermission(req.user.role_id, permission);
+  const moduleEnabled = await checkModuleAccess(req.user.tenant_id, "employee");
+  if (!moduleEnabled) {
+    res.status(403).json({ success: false, message: "Employee Management is not enabled for this workspace." });
+    return false;
+  }
+
+  const allowed = await hasPermission(req.user.tenant_id, req.user.role_id, permission);
   if (!allowed) {
     res.status(403).json({ success: false, message: "You do not have permission to access this employee profile." });
     return false;
@@ -157,55 +254,17 @@ const updateEmployeeProfile = async (req, res) => {
       return res.status(403).json({ success: false, message: "Full employee management access is required." });
     }
 
-    const body = req.body;
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return res.status(400).json({ success: false, message: "Invalid profile data." });
+    const validationError = validateEmployeeProfilePayload(req.body);
+    if (validationError) {
+      return res.status(400).json({ success: false, message: validationError });
     }
 
-    const profile = body.profile || {};
-    const contacts = body.emergency_contacts;
-
-    if (!Array.isArray(contacts) || contacts.length > 10) {
-      return res.status(400).json({ success: false, message: "Provide a valid emergency contact list (maximum 10)." });
-    }
-
-    const alternateEmail = profile.alternate_email || null;
+    const { profile, emergency_contacts: contacts } = req.body;
+    const alternateEmail = profile.alternate_email?.trim() || null;
     const dob = profile.date_of_birth || null;
     const gender = profile.gender || null;
-    const address = profile.address || null;
-    const workLocation = profile.work_location || null;
-
-    if (alternateEmail && (typeof alternateEmail !== "string" || alternateEmail.length > 190 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(alternateEmail))) {
-      return res.status(400).json({ success: false, message: "Enter a valid alternate email address." });
-    }
-
-    if (dob && (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || Number.isNaN(Date.parse(`${dob}T00:00:00Z`)))) {
-      return res.status(400).json({ success: false, message: "Enter a valid date of birth." });
-    }
-
-    for (const [value, max, field] of [
-      [gender, 30, "Gender"], [workLocation, 150, "Work location"]
-    ]) {
-      if (value !== null && (typeof value !== "string" || value.length > max)) {
-        return res.status(400).json({ success: false, message: `${field} is too long.` });
-      }
-    }
-
-    if (address !== null && (typeof address !== "string" || address.length > 5000)) {
-      return res.status(400).json({ success: false, message: "Address is too long." });
-    }
-
-    for (const contact of contacts) {
-      if (!contact || typeof contact.contact_name !== "string" ||
-          !contact.contact_name.trim() || contact.contact_name.length > 100 ||
-          typeof contact.relationship !== "string" ||
-          !contact.relationship.trim() || contact.relationship.length > 50 ||
-          typeof contact.phone !== "string" ||
-          !contact.phone.trim() || contact.phone.length > 20 ||
-          (contact.alternate_phone && (typeof contact.alternate_phone !== "string" || contact.alternate_phone.length > 20))) {
-        return res.status(400).json({ success: false, message: "Check the emergency contact details. Name, relationship and phone are required." });
-      }
-    }
+    const address = profile.address?.trim() || null;
+    const workLocation = profile.work_location?.trim() || null;
 
     connection = await db.getConnection();
     await connection.beginTransaction();
@@ -248,7 +307,7 @@ const updateEmployeeProfile = async (req, res) => {
         [
           req.user.tenant_id, Number(req.params.id),
           contact.contact_name.trim(), contact.relationship.trim(),
-          contact.phone.trim(), contact.alternate_phone?.trim() || null
+          contact.phone.trim(), (typeof contact.alternate_phone === "string" ? contact.alternate_phone.trim() : "") || null
         ]
       );
     }
@@ -297,7 +356,12 @@ const changeEmployeeStatus = async (req, res) => {
       return res.status(403).json({ success: false, message: "Full employee management access is required." });
     }
 
-    const { employment_status, reason } = req.body || {};
+    const statusBody = req.body || {};
+    if (!statusBody || typeof statusBody !== "object" || Array.isArray(statusBody) ||
+        Object.keys(statusBody).some(key => !["employment_status", "reason"].includes(key))) {
+      return res.status(400).json({ success: false, message: "Invalid employment status request." });
+    }
+    const { employment_status, reason } = statusBody;
 
     if (!EMPLOYMENT_STATUSES.includes(employment_status)) {
       return res.status(400).json({ success: false, message: "Select a valid employment status." });
@@ -384,4 +448,6 @@ const changeEmployeeStatus = async (req, res) => {
 };
 
 module.exports = {
-  getMyEmployeeProfile, getEmployeeProfile, updateEmployeeProfile, changeEmployeeStatus };
+  getMyEmployeeProfile, getEmployeeProfile, updateEmployeeProfile, changeEmployeeStatus,
+  isValidISODate, validateEmployeeProfilePayload
+};

@@ -7,7 +7,8 @@ const {
   getEmployees,
   getEmployeeById,
   createEmployee,
-  updateEmployee
+  updateEmployee,
+  archiveEmployee
 } = require("../controllers/employeeController");
 
 const {
@@ -23,5 +24,6 @@ router.get("/", getEmployees);
 router.get("/:id", getEmployeeById);
 router.post("/", createEmployee);
 router.put("/:id", updateEmployee);
+router.delete("/:id", archiveEmployee);
 
 module.exports = router;

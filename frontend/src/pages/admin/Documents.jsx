@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { renderAsync } from "docx-preview";
 import api from "../../services/api";
-import { useDateTime } from "../../context/DateTimeContext";
+import { useDateTime } from "../../context/useDateTime";
 import "./Documents.css";
+import "./DocumentsExperience.css";
 
 const EMPTY_FORM = { employee_id: "", document_type: "Identity Proof", document_name: "", document: null };
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -62,11 +63,10 @@ export default function Documents() {
   const [notice, setNotice] = useState("");
 
   const loadDocuments = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const response = await api.get("/documents");
       setDocuments(response.data.documents || []);
+      setError("");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load documents.");
     } finally {
@@ -75,11 +75,23 @@ export default function Documents() {
   }, []);
 
   useEffect(() => {
-    loadDocuments();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadDocuments();
+    });
     api.get("/employees", { params: { page: 1, limit: 100 } })
       .then(response => setEmployees(response.data.data || []))
       .catch(() => setEmployees([]));
+    return () => {
+      active = false;
+    };
   }, [loadDocuments]);
+
+  const refreshDocuments = () => {
+    setLoading(true);
+    setError("");
+    void loadDocuments();
+  };
 
   const filtered = useMemo(() => documents.filter(item => {
     const term = search.trim().toLowerCase();
@@ -268,7 +280,7 @@ export default function Documents() {
         <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter by verification status">
           <option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="VERIFIED">Verified</option><option value="REJECTED">Rejected</option>
         </select>
-        <button className="documents-refresh" onClick={loadDocuments} disabled={loading}>↻ Refresh</button>
+        <button className="documents-refresh" onClick={refreshDocuments} disabled={loading}>↻ Refresh</button>
       </div>
 
       <div className="documents-table-panel">

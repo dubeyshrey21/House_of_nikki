@@ -18,6 +18,7 @@ export default function Designations() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [actionBusyId, setActionBusyId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [modal, setModal] = useState(false);
@@ -25,11 +26,10 @@ export default function Designations() {
   const [form, setForm] = useState(EMPTY_FORM);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const response = await api.get("/designations");
       setItems(response.data.designations || []);
+      setError("");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load designations.");
     } finally {
@@ -38,11 +38,23 @@ export default function Designations() {
   }, []);
 
   useEffect(() => {
-    load();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void load();
+    });
     api.get("/designations/options")
       .then(response => setDepartments(response.data.departments || []))
       .catch(err => setError(err.response?.data?.message || "Unable to load departments."));
+    return () => {
+      active = false;
+    };
   }, [load]);
+
+  const refreshDesignations = () => {
+    setLoading(true);
+    setError("");
+    void load();
+  };
 
   const filtered = useMemo(() => items.filter(item => {
     const term = search.trim().toLowerCase();
@@ -103,21 +115,21 @@ export default function Designations() {
   };
 
   const changeStatus = async item => {
+    if (actionBusyId !== null) return;
     const next = item.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     if (!window.confirm(
       next === "INACTIVE"
         ? `Deactivate ${item.designation_name}? Active or probation employees must be reassigned first.`
         : `Reactivate ${item.designation_name}?`
     )) return;
-    setError("");
-    setNotice("");
+    setActionBusyId(item.id); setError(""); setNotice("");
     try {
       const response = await api.patch(`/designations/${item.id}/status`, { status: next });
       setNotice(response.data.message || "Designation status updated.");
       await load();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to update designation status.");
-    }
+    } finally { setActionBusyId(null); }
   };
 
   return (
@@ -150,7 +162,7 @@ export default function Designations() {
       </div>
 
       <div className="des-toolbar">
-        <div className="des-search"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search job titles or departments..." /></div>
+        <div className="des-search"><span>⌕</span><input maxLength={100} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search job titles or departments..." /></div>
         <select value={departmentFilter} onChange={e => setDepartmentFilter(e.target.value)} aria-label="Filter by department">
           <option value="ALL">All departments</option>
           {departments.map(dep => <option key={dep.id} value={dep.id}>{dep.department_name}</option>)}
@@ -158,7 +170,7 @@ export default function Designations() {
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Filter by status">
           <option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option>
         </select>
-        <button className="des-refresh" onClick={load} disabled={loading}>↻ Refresh</button>
+        <button className="des-refresh" onClick={refreshDesignations} disabled={loading}>↻ Refresh</button>
       </div>
 
       <div className="des-table-panel">
@@ -178,7 +190,7 @@ export default function Designations() {
                 <td><Status value={item.status} /></td>
                 <td><div className="des-actions">
                   <button onClick={() => openEdit(item)}>Edit</button>
-                  <button className={item.status === "ACTIVE" ? "des-deactivate" : "des-activate"} onClick={() => changeStatus(item)}>{item.status === "ACTIVE" ? "Deactivate" : "Activate"}</button>
+                  <button disabled={actionBusyId === item.id || actionBusyId !== null} className={item.status === "ACTIVE" ? "des-deactivate" : "des-activate"} onClick={() => changeStatus(item)}>{item.status === "ACTIVE" ? "Deactivate" : "Activate"}</button>
                 </div></td>
               </tr>)}</tbody>
             </table>

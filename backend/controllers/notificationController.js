@@ -1,17 +1,30 @@
 const { db } = require("../config/db");
+const { hasOnlyKeys, parseNotificationLimit } = require("../utils/platformValidation");
 const { checkModuleAccess } = require("../utils/moduleAccess");
 const { logAudit } = require("../utils/auditLogger");
+const {
+  createSseTicket,
+  consumeSseTicket,
+  openNotificationStream,
+  publishNotificationCreated
+} = require("../services/realtimeNotificationService");
+const { enqueueEmail } = require("../services/notificationService");
 
 const validId = value =>
   /^\d+$/.test(String(value ?? "")) &&
   Number.isSafeInteger(Number(value)) && Number(value) > 0;
 
-const hasPermission = async (roleId, code, connection = db) => {
+
+const hasPermission = async (tenantId, roleId, code, connection = db) => {
   const [rows] = await connection.query(
-    `SELECT 1 FROM role_permissions rp
+    `SELECT 1
+     FROM role_permissions rp
+     INNER JOIN roles r
+       ON r.id = rp.role_id AND r.tenant_id = ?
      INNER JOIN permissions p ON p.code = rp.permission_code
-     WHERE rp.role_id = ? AND p.code = ? LIMIT 1`,
-    [roleId, code]
+     WHERE r.id = ? AND p.code = ?
+     LIMIT 1`,
+    [tenantId, roleId, code]
   );
   return rows.length > 0;
 };
@@ -21,7 +34,7 @@ const authorizeAdmin = async (req, res) => {
     res.status(403).json({ success: false, message: "Employee module is unavailable." });
     return false;
   }
-  const allowed = await hasPermission(req.user.role_id, "employee.manage");
+  const allowed = await hasPermission(req.user.tenant_id, req.user.role_id, "employee.manage");
   if (!allowed || req.user.data_scope !== "ALL") {
     res.status(403).json({ success: false, message: "Full employee management permission is required." });
     return false;
@@ -31,7 +44,14 @@ const authorizeAdmin = async (req, res) => {
 
 const getMyNotifications = async (req, res) => {
   try {
-    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
+    const parsedLimit = parseNotificationLimit(req.query || {});
+    if (!parsedLimit.valid) {
+      return res.status(400).json({
+        success: false,
+        message: "Notification query accepts only an integer limit from 1 to 100."
+      });
+    }
+    const limit = parsedLimit.value;
     const [rows] = await db.query(
       `SELECT id, title, message, notification_type, reference_type,
        reference_id, read_at, created_at
@@ -85,6 +105,28 @@ const markNotificationRead = async (req, res) => {
   }
 };
 
+const markAllNotificationsRead = async (req, res) => {
+  try {
+    const [result] = await db.query(
+      `UPDATE notifications
+       SET read_at = COALESCE(read_at, UTC_TIMESTAMP())
+       WHERE tenant_id = ? AND user_id = ? AND read_at IS NULL`,
+      [req.user.tenant_id, req.user.user_id]
+    );
+    return res.json({
+      success: true,
+      message: "All notifications marked as read.",
+      data: { updated: Number(result.affectedRows || 0) }
+    });
+  } catch (error) {
+    console.error("Mark all notifications read:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to mark all notifications as read."
+    });
+  }
+};
+
 const getRecipients = async (req, res) => {
   try {
     if (!await authorizeAdmin(req, res)) return;
@@ -111,7 +153,13 @@ const sendNotification = async (req, res) => {
   let transactionStarted = false;
   try {
     if (!await authorizeAdmin(req, res)) return;
-    const { employee_id, title, message, notification_type = "INFO" } = req.body || {};
+    if (!hasOnlyKeys(req.body, ["employee_id", "title", "message", "notification_type"])) {
+      return res.status(400).json({
+        success: false,
+        message: "Unsupported notification fields were supplied."
+      });
+    }
+    const { employee_id, title, message, notification_type = "INFO" } = req.body;
     const allowedTypes = ["INFO", "SUCCESS", "WARNING", "ALERT"];
 
     if (!validId(employee_id)) {
@@ -132,7 +180,8 @@ const sendNotification = async (req, res) => {
     transactionStarted = true;
 
     const [recipients] = await connection.query(
-      `SELECT e.id, e.user_id FROM employees e
+      `SELECT e.id, e.user_id, u.email FROM employees e
+       INNER JOIN users u ON u.id = e.user_id
        INNER JOIN memberships m ON m.tenant_id = e.tenant_id AND m.user_id = e.user_id
        WHERE e.id = ? AND e.tenant_id = ? AND e.user_id IS NOT NULL
        AND m.account_status = 'ACTIVE'
@@ -172,10 +221,35 @@ const sendNotification = async (req, res) => {
 
     await connection.commit();
     transactionStarted = false;
+
+    // In-app delivery is committed independently. Email is best-effort:
+    // an SMTP/outbox issue must not erase the employee's in-app notification.
+    let emailQueued = false;
+    try {
+      await enqueueEmail({
+        tenantId: req.user.tenant_id,
+        userId: recipient.user_id,
+        recipientEmail: recipient.email,
+        templateKey: "notification",
+        payload: { title: title.trim(), message: message.trim() },
+        idempotencyKey: `employee-notification-${result.insertId}`
+      });
+      emailQueued = true;
+    } catch (emailError) {
+      console.error("Notification email enqueue failed:", emailError.message);
+    }
+
+    publishNotificationCreated({
+      tenantId: req.user.tenant_id,
+      userId: recipient.user_id
+    });
+
     return res.status(201).json({
       success: true,
-      message: "In-app notification delivered successfully.",
-      data: { id: result.insertId }
+      message: emailQueued
+        ? "In-app notification created; email queued separately."
+        : "In-app notification created. Email could not be queued.",
+      data: { id: result.insertId, inAppDelivered: true, emailQueued }
     });
   } catch (error) {
     if (connection && transactionStarted) {
@@ -188,4 +262,68 @@ const sendNotification = async (req, res) => {
   }
 };
 
-module.exports = { getMyNotifications, markNotificationRead, getRecipients, sendNotification };
+
+const createNotificationStreamTicket = async (req, res) => {
+  try {
+    const result = await createSseTicket({
+      tenantId: req.user.tenant_id,
+      userId: req.user.user_id,
+      sessionId: req.user.session_id
+    });
+
+    res.set("Cache-Control", "no-store");
+    res.set("Pragma", "no-cache");
+    res.set("Referrer-Policy", "no-referrer");
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        ticket: result.ticket,
+        expiresIn: result.expiresIn
+      }
+    });
+  } catch (error) {
+    console.error("Create notification stream ticket:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to establish notification stream."
+    });
+  }
+};
+
+const connectNotificationStream = async (req, res) => {
+  try {
+    const ticket = req.query.ticket;
+    const identity = await consumeSseTicket(ticket);
+
+    if (!identity) {
+      return res.status(401).json({
+        success: false,
+        message: "Notification stream ticket is invalid, expired, or already used."
+      });
+    }
+
+    return openNotificationStream(req, res, identity);
+  } catch (error) {
+    console.error("Open notification stream:", error.message);
+
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Unable to establish notification stream."
+      });
+    }
+
+    return res.end();
+  }
+};
+
+module.exports = {
+  getMyNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  getRecipients,
+  sendNotification,
+  createNotificationStreamTicket,
+  connectNotificationStream
+};

@@ -2,6 +2,10 @@
 const { db } = require("../config/db");
 const { checkModuleAccess } = require("../utils/moduleAccess");
 const { logAudit } = require("../utils/auditLogger");
+const {
+  createInAppNotification,
+  enqueueEmail
+} = require("../services/notificationService");
 
 // Check whether Employee module is enabled and not expired
 const checkEmployeeModule = async (tenantId, connection = db) => {
@@ -9,18 +13,18 @@ const checkEmployeeModule = async (tenantId, connection = db) => {
 };
 
 // Check permission
-const hasPermission = async (roleId, permissionCode, connection = db) => {
+const hasPermission = async (tenantId, roleId, permissionCode, connection = db) => {
   const [rows] = await connection.execute(
     `SELECT 1
      FROM role_permissions rp
+     INNER JOIN roles r
+       ON r.id = rp.role_id AND r.tenant_id = ?
      INNER JOIN permissions p
        ON p.code = rp.permission_code
-     WHERE rp.role_id = ?
-       AND p.code = ?
+     WHERE r.id = ? AND p.code = ?
      LIMIT 1`,
-    [roleId, permissionCode]
+    [tenantId, roleId, permissionCode]
   );
-
   return rows.length > 0;
 };
 
@@ -66,8 +70,7 @@ const authorizeEmployeeManagement = async (req, res) => {
     return false;
   }
 
-  const allowed = await hasPermission(
-    roleId,
+  const allowed = await hasPermission(req.user.tenant_id, roleId,
     "people.manage"
   );
 
@@ -167,6 +170,7 @@ const approveEmployee = async (req, res) => {
          m.role_id,
          m.account_status,
          u.full_name,
+         u.email,
          u.phone
        FROM memberships m
        INNER JOIN users u
@@ -267,12 +271,36 @@ const approveEmployee = async (req, res) => {
       connection
     });
 
+    await createInAppNotification({
+      connection,
+      tenantId,
+      userId: employee.user_id,
+      title: "Employee account approved",
+      message: `Your employee account has been approved. Your employee code is ${finalEmployeeCode}. You can now sign in to House of Nikki EMS.`,
+      notificationType: "SUCCESS",
+      referenceType: "employee",
+      referenceId: employeeRecordId
+    });
+
+    await enqueueEmail({
+      connection,
+      tenantId,
+      userId: employee.user_id,
+      recipientEmail: employee.email,
+      templateKey: "employee_approved",
+      payload: {
+        fullName: employee.full_name,
+        employeeCode: finalEmployeeCode
+      },
+      idempotencyKey: `employee-approval-${tenantId}-${employee.user_id}`
+    });
+
     await connection.commit();
     transactionStarted = false;
 
     return res.status(200).json({
       success: true,
-      message: "Employee approved successfully.",
+      message: "Employee approved. Notification and email have been queued.",
       employee: {
         user_id: employee.user_id,
         employee_id: employeeRecordId,
@@ -329,6 +357,19 @@ const rejectEmployee = async (req, res) => {
       return;
     }
 
+    const reasonInput = req.body?.reason;
+    if (reasonInput !== undefined &&
+        (typeof reasonInput !== "string" || reasonInput.length > 500)) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection reason must be text up to 500 characters."
+      });
+    }
+
+    const rejectionReason = typeof reasonInput === "string"
+      ? reasonInput.trim()
+      : "";
+
     const userId = Number(req.params.id);
     const tenantId = req.user.tenant_id;
 
@@ -344,8 +385,10 @@ const rejectEmployee = async (req, res) => {
 
     // Lock pending membership
     const [requests] = await connection.execute(
-      `SELECT m.user_id, m.account_status
+      `SELECT m.user_id, m.account_status, u.full_name, u.email
        FROM memberships m
+       INNER JOIN users u
+         ON u.id = m.user_id
        INNER JOIN roles r
          ON r.id = m.role_id
          AND r.tenant_id = m.tenant_id
@@ -396,12 +439,41 @@ const rejectEmployee = async (req, res) => {
       connection
     });
 
+    const employee = requests[0];
+    const rejectionMessage = rejectionReason
+      ? `Your employee registration was not approved. Reason: ${rejectionReason}`
+      : "Your employee registration was not approved. Please contact House of Nikki for further information.";
+
+    await createInAppNotification({
+      connection,
+      tenantId,
+      userId: employee.user_id,
+      title: "Employee registration update",
+      message: rejectionMessage,
+      notificationType: "WARNING",
+      referenceType: "employee_registration",
+      referenceId: employee.user_id
+    });
+
+    await enqueueEmail({
+      connection,
+      tenantId,
+      userId: employee.user_id,
+      recipientEmail: employee.email,
+      templateKey: "employee_rejected",
+      payload: {
+        fullName: employee.full_name,
+        reason: rejectionReason
+      },
+      idempotencyKey: `employee-rejection-${tenantId}-${employee.user_id}`
+    });
+
     await connection.commit();
     transactionStarted = false;
 
     return res.status(200).json({
       success: true,
-      message: "Employee registration rejected."
+      message: "Registration rejected. Notification and email have been queued."
     });
   } catch (error) {
     await rollbackTransaction(connection, transactionStarted);

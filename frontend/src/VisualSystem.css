@@ -1,0 +1,336 @@
+/* ==========================================================
+   HOUSE OF NIKKI — CENTRAL VISUAL SYSTEM
+   Single source of truth for global theme, typography,
+   interactions, motion and responsive polish.
+   Preserve module-specific layouts and photography.
+   ========================================================== */
+
+:root {
+  --hn-forest: #193629;
+  --hn-forest-deep: #14291f;
+  --hn-forest-light: #315640;
+
+  --hn-gold: #b69a64;
+  --hn-gold-hover: #a98c55;
+  --hn-gold-soft: #f2ecdf;
+  --hn-gold-focus: rgba(182,154,100,.30);
+
+  --hn-ivory: #f7f6f1;
+  --hn-paper: #fffefa;
+  --hn-ink: #27332b;
+  --hn-muted: #7d857c;
+  --hn-border: #e6e6dd;
+
+  --hn-radius-sm: 7px;
+  --hn-radius-md: 12px;
+  --hn-radius-lg: 17px;
+
+  --hn-shadow-soft: 0 5px 20px rgba(25,54,41,.045);
+  --hn-shadow-hover: 0 14px 34px rgba(25,54,41,.09);
+
+  --hn-ease: cubic-bezier(.2,.72,.22,1);
+  --hn-fast: 160ms;
+  --hn-base: 240ms;
+  --hn-slow: 460ms;
+
+  --bs-primary: #b69a64;
+  --bs-primary-rgb: 182,154,100;
+  --bs-btn-focus-shadow-rgb: 182,154,100;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: var(--hn-ivory);
+  color: var(--hn-ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Brand identity */
+
+.brand {
+  min-width: 0;
+}
+
+.brand-mark {
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.dashboard-sidebar {
+  background-color: var(--hn-forest-deep);
+}
+
+.dashboard-sidebar .brand-copy h2 {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Shared premium surfaces */
+
+:where(
+  .overview-card,
+  .overview-hero,
+  .overview-pulse-card,
+  .employee-form-card,
+  .session-card,
+  .security-panel,
+  .sec-table-wrap,
+  .sec-role-list,
+  .sec-permissions,
+  .branch-card,
+  .department-card,
+  .designation-card
+) {
+  transition:
+    border-color var(--hn-base) var(--hn-ease),
+    box-shadow var(--hn-base) var(--hn-ease),
+    transform var(--hn-base) var(--hn-ease);
+}
+
+:where(
+  .overview-card,
+  .employee-form-card,
+  .session-card
+) {
+  border-color: var(--hn-border);
+}
+
+/* Consistent gold focus — keyboard accessible */
+
+:where(
+  button,
+  .btn,
+  a,
+  [role="button"],
+  [role="tab"],
+  input,
+  select,
+  textarea,
+  [tabindex]
+):focus-visible {
+  outline: 2px solid var(--hn-gold) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px var(--hn-gold-focus) !important;
+}
+
+/* Gold interaction feedback without overriding destructive intent */
+
+:where(
+  button,
+  .btn,
+  [role="button"]
+):not(:disabled):not([aria-disabled="true"]):active {
+  border-color: var(--hn-gold);
+}
+
+:where(
+  button,
+  .btn,
+  [role="button"]
+):not(:disabled):not([aria-disabled="true"]):hover {
+  border-color: var(--hn-gold);
+}
+
+:where(
+  .nav-item.active,
+  .nav-item.is-active,
+  .nav-active,
+  .nav-link.active,
+  [aria-current="page"]
+) {
+  border-color: rgba(182,154,100,.62);
+  box-shadow: inset 3px 0 0 var(--hn-gold);
+}
+
+/* Gold form selection */
+
+:where(
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"]
+) {
+  accent-color: var(--hn-gold);
+}
+
+:where(input, select, textarea) {
+  transition:
+    border-color var(--hn-base) var(--hn-ease),
+    box-shadow var(--hn-base) var(--hn-ease);
+}
+
+:where(input, select, textarea):focus {
+  border-color: var(--hn-gold);
+}
+
+/* Bootstrap theme */
+
+.btn-primary,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary.active,
+.btn-check:checked + .btn-primary {
+  --bs-btn-bg: var(--hn-gold);
+  --bs-btn-border-color: var(--hn-gold);
+  --bs-btn-hover-bg: var(--hn-gold-hover);
+  --bs-btn-hover-border-color: var(--hn-gold-hover);
+  --bs-btn-active-bg: var(--hn-gold-hover);
+  --bs-btn-active-border-color: var(--hn-gold-hover);
+  --bs-btn-color: #19291f;
+  --bs-btn-hover-color: #19291f;
+  --bs-btn-active-color: #19291f;
+}
+
+/* Disabled and destructive controls retain their intent */
+
+:where(button, .btn, [role="button"]):disabled,
+:where(button, .btn, [role="button"])[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: .55;
+  transform: none;
+}
+
+/* Fluid interaction language */
+
+:where(
+  button,
+  .btn,
+  [role="button"],
+  .nav-item,
+  .nav-link,
+  .overview-card,
+  input,
+  select,
+  textarea
+) {
+  transition-duration: var(--hn-base);
+  transition-timing-function: var(--hn-ease);
+}
+
+:where(
+  button,
+  .btn,
+  [role="button"]
+):not(:disabled):active {
+  transform: translateY(1px) scale(.99);
+}
+
+@media (hover: hover) {
+  .overview-card:hover,
+  .overview-pulse-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--hn-shadow-hover);
+  }
+
+  .sidebar-navigation .nav-item:hover {
+    transform: translateX(3px);
+  }
+}
+
+/* Layered theatre-style entrances */
+
+.dashboard-content {
+  animation: hnWorkspaceEnter 480ms var(--hn-ease) both;
+}
+
+:where(
+  .profile-dropdown,
+  .dropdown-menu.show,
+  .modal.show .modal-content,
+  .hn-command-dialog
+) {
+  transform-origin: top center;
+  animation: hnLayerEnter 360ms var(--hn-ease) both;
+}
+
+@keyframes hnWorkspaceEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0,10px,0);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0,0,0);
+    filter: blur(0);
+  }
+}
+
+@keyframes hnLayerEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0,8px,0) scale(.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0,0,0) scale(1);
+  }
+}
+
+/* Tables */
+
+:where(table, .employee-table, .sec-table) {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+:where(tbody tr) {
+  transition: background-color var(--hn-fast) ease;
+}
+
+/* Responsive safety */
+
+.dashboard-main,
+.dashboard-content,
+.dashboard-topbar {
+  min-width: 0;
+}
+
+.dashboard-content img {
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .dashboard-content {
+    animation-duration: 320ms;
+  }
+
+  .dashboard-topbar {
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

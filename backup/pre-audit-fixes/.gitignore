@@ -1,0 +1,25 @@
+# Dependencies and build output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Environment and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Runtime files
+*.log
+.DS_Store
+
+# Private employee documents
+backend/private_uploads/employee-documents/*
+!backend/private_uploads/employee-documents/.gitkeep
+
+# Uploaded files
+backend/uploads/
+
+# Local database exports
+*.sql

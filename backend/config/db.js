@@ -1,6 +1,16 @@
 
 const mysql = require("mysql2/promise");
-require("dotenv").config();
+require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") });
+
+const isProduction = process.env.NODE_ENV === "production";
+const ssl = isProduction
+  ? {
+      rejectUnauthorized: true,
+      ...(process.env.DB_SSL_CA
+        ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, "\n") }
+        : {})
+    }
+  : undefined;
 
 const db = mysql.createPool({
   host: process.env.DB_HOST,
@@ -12,8 +22,10 @@ const db = mysql.createPool({
   connectionLimit: 10,
   queueLimit: 0,
 
-  // Local MySQL development connection
-  allowPublicKeyRetrieval: true
+  // Public-key retrieval is retained only for local development.
+  // Production connections must use TLS with certificate verification.
+  allowPublicKeyRetrieval: !isProduction,
+  ...(ssl ? { ssl } : {})
 });
 
 async function connectDB() {

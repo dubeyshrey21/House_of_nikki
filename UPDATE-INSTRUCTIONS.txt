@@ -1,0 +1,22 @@
+HOUSE OF NIKKI EMS — SINGLE ADMINISTRATOR PATCH
+
+Files in this patch:
+- backend/controllers/securityAdminController.js
+- backend/scripts/createAdmin.js
+- frontend/src/pages/admin/SecurityAdmin.jsx
+- database/migrations/007_enforce_single_administrator.sql
+
+IMPORTANT PRECONDITION
+The migration intentionally requires exactly one Administrator membership across the entire saas_master database, and that membership must be ACTIVE with data_scope ALL. It stops with a clear SQL error if the existing database does not satisfy this. Do not edit or rerun the migration blindly. First inspect all Administrator memberships and resolve duplicates/inactive accounts deliberately.
+
+The corrected migration seeds the singleton guard exactly once and creates database triggers. These prevent a second Administrator assignment, role creation/rename/delete bypasses, ordinary direct guard-row update/deletion, and deletion/demotion/deactivation/restriction of the sole Administrator. Do not manually TRUNCATE or DROP the guard table or disable triggers. The backend also rejects attempts to assign Administrator role to another user. The Security Admin UI hides Administrator from other users and locks the sole admin row.
+
+Apply only after a verified database backup. Run once only after checking the precondition below:
+  mysql -u ems_user -p saas_master < database/migrations/007_enforce_single_administrator.sql
+
+Then run:
+  npm --prefix frontend run lint
+  npm --prefix frontend run build
+  find backend -type f -name '*.js' -not -path '*/node_modules/*' -exec node --check {} \
+
+Live database verification is still required after applying. Do not claim completion based only on lint/build.

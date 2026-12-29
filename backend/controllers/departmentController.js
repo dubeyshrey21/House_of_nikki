@@ -13,10 +13,12 @@ const authorize = async (req, res) => {
   const [permissions] = await db.execute(
     `SELECT 1
      FROM role_permissions rp
+     INNER JOIN roles r
+       ON r.id = rp.role_id AND r.tenant_id = ?
      INNER JOIN permissions p ON p.code = rp.permission_code
-     WHERE rp.role_id = ? AND p.code = ?
+     WHERE r.id = ? AND p.code = ?
      LIMIT 1`,
-    [req.user.role_id, "people.manage"]
+    [req.user.tenant_id, req.user.role_id, "people.manage"]
   );
 
   if (!permissions.length || req.user.data_scope !== "ALL") {
@@ -27,8 +29,11 @@ const authorize = async (req, res) => {
   return true;
 };
 
-const validId = value => /^\d+$/.test(String(value || "")) && Number(value) > 0;
-const audit = async (req, action, id, oldValues, newValues) => {
+const validId = value => /^(?:[1-9]\d*)$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value));
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const hasOnlyKeys = (value, allowed) => isRecord(value) && Object.keys(value).every(key => allowed.includes(key));
+const validOptionalText = (value, max) => value === undefined || value === null || (typeof value === "string" && value.length <= max);
+const audit = async (req, action, id, oldValues, newValues, connection = db) => {
   try {
     await logAudit({
       tenantId: req.user.tenant_id,
@@ -39,10 +44,16 @@ const audit = async (req, action, id, oldValues, newValues) => {
       entityId: id,
       oldValues,
       newValues,
-      ipAddress: req.ip
+      ipAddress: req.ip,
+      connection
     });
   } catch (error) {
     console.error("Department audit log error:", error.message);
+
+    // Transactional callers must fail if their audit insert fails.
+    if (connection !== db) {
+      throw error;
+    }
   }
 };
 
@@ -51,8 +62,12 @@ const getDepartments = async (req, res) => {
     if (!(await authorize(req, res))) return;
 
     const tenantId = req.user.tenant_id;
-    const search = String(req.query.search || "").trim();
-    const status = String(req.query.status || "").toUpperCase();
+    if (!hasOnlyKeys(req.query, ["search", "status"]) ||
+        !validOptionalText(req.query.search, 100) || !validOptionalText(req.query.status, 10)) {
+      return res.status(400).json({ success: false, message: "Invalid department search filters." });
+    }
+    const search = (req.query.search || "").trim();
+    const status = (req.query.status || "").toUpperCase();
 
     if (status && !["ACTIVE", "INACTIVE"].includes(status)) {
       return res.status(400).json({ success: false, message: "Invalid department status." });
@@ -111,123 +126,158 @@ const getDepartmentOptions = async (req, res) => {
 };
 
 const createDepartment = async (req, res) => {
+  let connection; let transactionStarted = false;
   try {
     if (!(await authorize(req, res))) return;
-
-    const name = String(req.body.department_name || "").trim();
-    const code = String(req.body.department_code || "").trim().toUpperCase();
-    const description = String(req.body.description || "").trim() || null;
-    const headId = req.body.head_employee_id || null;
-
-    if (!name || name.length > 150) {
-      return res.status(400).json({ success: false, message: "Department name is required (maximum 150 characters)." });
+    if (!hasOnlyKeys(req.body, ["department_name", "department_code", "description", "head_employee_id"]) ||
+        typeof req.body.department_name !== "string" || typeof req.body.department_code !== "string" ||
+        !validOptionalText(req.body.description, 5000)) {
+      return res.status(400).json({ success: false, message: "Invalid department fields." });
     }
-    if (!/^[A-Z0-9_-]{2,30}$/.test(code)) {
-      return res.status(400).json({ success: false, message: "Code must contain 2–30 letters, numbers, hyphens or underscores." });
-    }
-    if (description && description.length > 5000) {
-      return res.status(400).json({ success: false, message: "Description is too long." });
-    }
-
+    const name = req.body.department_name.trim();
+    const code = req.body.department_code.trim().toUpperCase();
+    const description = (req.body.description || "").trim() || null;
+    const headRaw = req.body.head_employee_id;
+    const headId = headRaw === "" || headRaw === undefined || headRaw === null ? null : headRaw;
+    if (!name || name.length > 150) return res.status(400).json({ success: false, message: "Department name is required (maximum 150 characters)." });
+    if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return res.status(400).json({ success: false, message: "Code must contain 2–30 letters, numbers, hyphens or underscores." });
+    if (description && description.length > 5000) return res.status(400).json({ success: false, message: "Description is too long." });
+    if (headId !== null && !validId(headId)) return res.status(400).json({ success: false, message: "Invalid department head." });
+    connection = await db.getConnection(); await connection.beginTransaction(); transactionStarted = true;
     if (headId !== null) {
-      if (!validId(headId)) return res.status(400).json({ success: false, message: "Invalid department head." });
-      const [heads] = await db.execute(
-        "SELECT id FROM employees WHERE tenant_id = ? AND id = ? AND employment_status IN ('ACTIVE','PROBATION')",
+      const [heads] = await connection.query(
+        `SELECT id FROM employees WHERE tenant_id = ? AND id = ? AND employment_status IN ('ACTIVE','PROBATION') LIMIT 1 FOR UPDATE`,
         [req.user.tenant_id, headId]
       );
-      if (!heads.length) return res.status(400).json({ success: false, message: "Selected department head is not an active employee." });
+      if (!heads.length) { await connection.rollback(); transactionStarted = false; return res.status(400).json({ success: false, message: "Selected department head is not an active employee." }); }
     }
-
-    const [result] = await db.execute(
-      `INSERT INTO departments (tenant_id, department_name, department_code, description, head_employee_id, status)
-       VALUES (?, ?, ?, ?, ?, 'ACTIVE')`,
+    const [result] = await connection.query(
+      `INSERT INTO departments (tenant_id, department_name, department_code, description, head_employee_id, status) VALUES (?, ?, ?, ?, ?, 'ACTIVE')`,
       [req.user.tenant_id, name, code, description, headId]
     );
-
-    await audit(req, "DEPARTMENT_CREATED", result.insertId, null, {
-      department_name: name, department_code: code, description, head_employee_id: headId, status: "ACTIVE"
-    });
-
+    await audit(req, "DEPARTMENT_CREATED", result.insertId, null, { department_name: name, department_code: code, description, head_employee_id: headId, status: "ACTIVE" }, connection);
+    await connection.commit(); transactionStarted = false;
     return res.status(201).json({ success: true, message: "Department created successfully.", id: result.insertId });
   } catch (error) {
-    if (error.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({ success: false, message: "A department with this name or code already exists." });
-    }
+    if (connection && transactionStarted) await connection.rollback();
+    if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ success: false, message: "A department with this name or code already exists." });
     console.error("Create department error:", error);
     return res.status(500).json({ success: false, message: "Unable to create department." });
-  }
+  } finally { if (connection) connection.release(); }
 };
 
 const updateDepartment = async (req, res) => {
+  let connection; let transactionStarted = false;
   try {
     if (!(await authorize(req, res))) return;
-
     if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid department ID." });
-
-    const name = String(req.body.department_name || "").trim();
-    const code = String(req.body.department_code || "").trim().toUpperCase();
-    const description = String(req.body.description || "").trim() || null;
-    const headId = req.body.head_employee_id || null;
-
+    if (!hasOnlyKeys(req.body, ["department_name", "department_code", "description", "head_employee_id"]) ||
+        typeof req.body.department_name !== "string" || typeof req.body.department_code !== "string" ||
+        !validOptionalText(req.body.description, 5000)) {
+      return res.status(400).json({ success: false, message: "Invalid department fields." });
+    }
+    const name = req.body.department_name.trim();
+    const code = req.body.department_code.trim().toUpperCase();
+    const description = (req.body.description || "").trim() || null;
+    const headRaw = req.body.head_employee_id;
+    const headId = headRaw === "" || headRaw === undefined || headRaw === null ? null : headRaw;
     if (!name || name.length > 150) return res.status(400).json({ success: false, message: "Department name is required (maximum 150 characters)." });
     if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return res.status(400).json({ success: false, message: "Enter a valid department code (2–30 characters)." });
     if (description && description.length > 5000) return res.status(400).json({ success: false, message: "Description is too long." });
-
-    const [existing] = await db.execute(
-      "SELECT * FROM departments WHERE tenant_id = ? AND id = ? LIMIT 1",
+    if (headId !== null && !validId(headId)) return res.status(400).json({ success: false, message: "Invalid department head." });
+    connection = await db.getConnection(); await connection.beginTransaction(); transactionStarted = true;
+    const [existing] = await connection.query(
+      `SELECT * FROM departments WHERE tenant_id = ? AND id = ? LIMIT 1 FOR UPDATE`,
       [req.user.tenant_id, req.params.id]
     );
-    if (!existing.length) return res.status(404).json({ success: false, message: "Department not found." });
-
+    if (!existing.length) { await connection.rollback(); transactionStarted = false; return res.status(404).json({ success: false, message: "Department not found." }); }
     if (headId !== null) {
-      if (!validId(headId)) return res.status(400).json({ success: false, message: "Invalid department head." });
-      const [heads] = await db.execute(
-        "SELECT id FROM employees WHERE tenant_id = ? AND id = ? AND employment_status IN ('ACTIVE','PROBATION')",
+      const [heads] = await connection.query(
+        `SELECT id FROM employees WHERE tenant_id = ? AND id = ? AND employment_status IN ('ACTIVE','PROBATION') LIMIT 1 FOR UPDATE`,
         [req.user.tenant_id, headId]
       );
-      if (!heads.length) return res.status(400).json({ success: false, message: "Selected department head is not an active employee." });
+      if (!heads.length) { await connection.rollback(); transactionStarted = false; return res.status(400).json({ success: false, message: "Selected department head is not an active employee." }); }
     }
-
-    await db.execute(
-      `UPDATE departments SET department_name = ?, department_code = ?, description = ?, head_employee_id = ?
-       WHERE tenant_id = ? AND id = ?`,
+    await connection.query(
+      `UPDATE departments SET department_name = ?, department_code = ?, description = ?, head_employee_id = ? WHERE tenant_id = ? AND id = ?`,
       [name, code, description, headId, req.user.tenant_id, req.params.id]
     );
-
-    await audit(req, "DEPARTMENT_UPDATED", req.params.id, existing[0], {
-      department_name: name, department_code: code, description, head_employee_id: headId
-    });
-
+    await audit(req, "DEPARTMENT_UPDATED", req.params.id, existing[0], { department_name: name, department_code: code, description, head_employee_id: headId }, connection);
+    await connection.commit(); transactionStarted = false;
     return res.json({ success: true, message: "Department updated successfully." });
   } catch (error) {
+    if (connection && transactionStarted) await connection.rollback();
     if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ success: false, message: "A department with this name or code already exists." });
     console.error("Update department error:", error);
     return res.status(500).json({ success: false, message: "Unable to update department." });
-  }
+  } finally { if (connection) connection.release(); }
 };
 
 const updateDepartmentStatus = async (req, res) => {
+  let connection;
+  let transactionStarted = false;
+
   try {
     if (!(await authorize(req, res))) return;
 
-    if (!validId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid department ID." });
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid department ID."
+      });
+    }
 
-    const status = String(req.body.status || "").toUpperCase();
-    if (!["ACTIVE", "INACTIVE"].includes(status)) return res.status(400).json({ success: false, message: "Invalid status." });
+    if (!hasOnlyKeys(req.body, ["status"]) || typeof req.body.status !== "string") {
+      return res.status(400).json({ success: false, message: "Invalid status payload." });
+    }
+    const status = req.body.status.toUpperCase();
 
-    const [rows] = await db.execute(
-      "SELECT * FROM departments WHERE tenant_id = ? AND id = ? LIMIT 1",
+    if (!["ACTIVE", "INACTIVE"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status."
+      });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    // Serialize department status changes with employee assignments.
+    const [rows] = await connection.query(
+      `SELECT *
+       FROM departments
+       WHERE tenant_id = ?
+         AND id = ?
+       LIMIT 1
+       FOR UPDATE`,
       [req.user.tenant_id, req.params.id]
     );
-    if (!rows.length) return res.status(404).json({ success: false, message: "Department not found." });
+
+    if (!rows.length) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(404).json({
+        success: false,
+        message: "Department not found."
+      });
+    }
 
     if (status === "INACTIVE") {
-      const [assigned] = await db.execute(
-        `SELECT COUNT(*) AS total FROM employees
-         WHERE tenant_id = ? AND department_id = ? AND employment_status IN ('ACTIVE','PROBATION')`,
+      const [assigned] = await connection.query(
+        `SELECT COUNT(*) AS total
+         FROM employees
+         WHERE tenant_id = ?
+           AND department_id = ?
+           AND employment_status IN ('ACTIVE', 'PROBATION')`,
         [req.user.tenant_id, req.params.id]
       );
+
       if (Number(assigned[0].total) > 0) {
+        await connection.rollback();
+        transactionStarted = false;
+
         return res.status(409).json({
           success: false,
           message: "This department has active or probation employees. Reassign them before deactivating it."
@@ -235,18 +285,49 @@ const updateDepartmentStatus = async (req, res) => {
       }
     }
 
-    await db.execute(
-      "UPDATE departments SET status = ? WHERE tenant_id = ? AND id = ?",
+    await connection.query(
+      `UPDATE departments
+       SET status = ?
+       WHERE tenant_id = ?
+         AND id = ?`,
       [status, req.user.tenant_id, req.params.id]
     );
 
-    await audit(req, status === "ACTIVE" ? "DEPARTMENT_ACTIVATED" : "DEPARTMENT_DEACTIVATED",
-      req.params.id, { status: rows[0].status }, { status });
+    await audit(
+      req,
+      status === "ACTIVE"
+        ? "DEPARTMENT_ACTIVATED"
+        : "DEPARTMENT_DEACTIVATED",
+      req.params.id,
+      { status: rows[0].status },
+      { status },
+      connection
+    );
 
-    return res.json({ success: true, message: `Department ${status.toLowerCase()} successfully.` });
+    await connection.commit();
+    transactionStarted = false;
+
+    return res.json({
+      success: true,
+      message: `Department ${status.toLowerCase()} successfully.`
+    });
   } catch (error) {
+    if (connection && transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Department status rollback error:", rollbackError);
+      }
+    }
+
     console.error("Department status error:", error);
-    return res.status(500).json({ success: false, message: "Unable to update department status." });
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update department status."
+    });
+  } finally {
+    if (connection) connection.release();
   }
 };
 

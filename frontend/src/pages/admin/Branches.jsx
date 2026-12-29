@@ -31,12 +31,11 @@ export default function Branches() {
   const [action, setAction] = useState(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
 
     try {
       const response = await api.get("/branches");
       setItems(response.data.branches || []);
+      setError("");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load branches.");
     } finally {
@@ -45,8 +44,20 @@ export default function Branches() {
   }, []);
 
   useEffect(() => {
-    load();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
   }, [load]);
+
+  const refreshBranches = () => {
+    setLoading(true);
+    setError("");
+    void load();
+  };
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -258,13 +269,14 @@ export default function Branches() {
         <div className="br-search">
           <span>⌕</span>
           <input
+            maxLength={100}
             value={search}
             onChange={event => setSearch(event.target.value)}
             placeholder="Search branch name or address..."
           />
         </div>
 
-        <button className="br-refresh" onClick={load} disabled={loading}>
+        <button className="br-refresh" onClick={refreshBranches} disabled={loading}>
           ↻ Refresh
         </button>
       </div>

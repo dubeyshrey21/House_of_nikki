@@ -27,12 +27,14 @@ const getEmployeeFormOptions = async (req, res) => {
     const [permissions] = await db.query(
       `SELECT 1
        FROM role_permissions rp
+       INNER JOIN roles r
+         ON r.id = rp.role_id AND r.tenant_id = ?
        INNER JOIN permissions p
          ON p.code = rp.permission_code
-       WHERE rp.role_id = ?
+       WHERE r.id = ?
          AND p.code = 'employee.manage'
        LIMIT 1`,
-      [req.user.role_id]
+      [tenantId, req.user.role_id]
     );
 
     if (!permissions.length) {
@@ -87,12 +89,35 @@ const getEmployeeFormOptions = async (req, res) => {
         `SELECT id, employee_code, full_name
          FROM employees
          WHERE tenant_id = ?
+           AND archived_at IS NULL
            AND employment_status IN ('ACTIVE', 'PROBATION')
          ORDER BY full_name ASC
          LIMIT 500`,
         [tenantId]
       )
     ]);
+
+    const [loginAccounts] = await db.query(
+      `SELECT
+         u.id AS user_id,
+         u.full_name,
+         u.email
+       FROM memberships m
+       INNER JOIN users u
+         ON u.id = m.user_id
+       INNER JOIN roles r
+         ON r.id = m.role_id
+        AND r.tenant_id = m.tenant_id
+       LEFT JOIN employees e
+         ON e.tenant_id = m.tenant_id
+        AND e.user_id = m.user_id
+       WHERE m.tenant_id = ?
+         AND m.account_status = 'ACTIVE'
+         AND r.role_name = 'Employee'
+         AND e.id IS NULL
+       ORDER BY u.full_name ASC`,
+      [tenantId]
+    );
 
     return res.status(200).json({
       success: true,
@@ -101,7 +126,8 @@ const getEmployeeFormOptions = async (req, res) => {
         branches,
         departments,
         designations,
-        reportingManagers
+        reportingManagers,
+        loginAccounts
       }
     });
   } catch (error) {

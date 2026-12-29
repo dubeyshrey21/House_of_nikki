@@ -175,7 +175,7 @@
   border-radius: 13px;
   background:
     linear-gradient(90deg,rgba(17,38,29,.96) 0%,rgba(21,43,33,.88) 48%,rgba(21,43,33,.28) 100%),
-    url('/communication-team.jpg') center 44% / cover no-repeat;
+    url('/dashboard-photos/team-meeting.webp') center 44% / cover no-repeat;
   box-shadow: 0 13px 34px rgba(24,40,31,.12);
   animation: communicationIntroReveal .65s ease both;
 }
@@ -282,3 +282,100 @@
     transition: none;
   }
 }
+
+/* HOUSE OF NIKKI — NOTIFICATION EXPERIENCE */
+.notification-list {
+  gap: 12px;
+}
+
+.notification-card {
+  position: relative;
+  padding: 19px 21px;
+  border: 1px solid #e8e9e3;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #fffefa 0%, #ffffff 72%);
+  box-shadow: 0 3px 13px rgba(25,54,41,.035);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+
+.notification-card:hover {
+  transform: translateY(-2px);
+  border-color: #d5c6a5;
+  box-shadow: 0 9px 22px rgba(25,54,41,.075);
+}
+
+.notification-card.is-unread {
+  border-left: 3px solid #b69a64;
+  background: linear-gradient(105deg, #f8f6ef 0%, #fffefa 65%);
+}
+
+.notification-indicator {
+  margin-top: 6px;
+  box-shadow: 0 0 0 4px rgba(129,148,135,.11);
+}
+
+.notification-heading strong {
+  font-size: 14px;
+  letter-spacing: -.15px;
+}
+
+.notification-new {
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: #f2ecdf;
+}
+
+.notification-preview-text {
+  line-height: 1.7;
+}
+
+.notification-meta {
+  display: inline-block;
+  margin-top: 2px;
+  letter-spacing: .15px;
+}
+
+.notification-view-button {
+  border-radius: 7px;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.notification-view-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(25,54,41,.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-card,
+  .notification-view-button {
+    transition: none;
+  }
+}
+
+.communications-page .communication-intro {
+  background-image: linear-gradient(90deg, rgba(20,41,31,.94), rgba(20,41,31,.18)), url('/communication-team.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+
+/* House of Nikki Theatre + Fluid interaction refinement */
+.communications-page { position: relative; isolation: isolate; }
+.communications-page > * { animation: hnCommRise 460ms cubic-bezier(.2,.72,.22,1) both; }
+.communications-page > *:nth-child(2) { animation-delay: 45ms; }
+.communications-page > *:nth-child(3) { animation-delay: 90ms; }
+.communications-page .communication-form-card,
+.communications-page .communication-note,
+.communications-page .communication-stats > div { transition: transform 240ms cubic-bezier(.2,.72,.22,1), box-shadow 240ms ease, border-color 240ms ease; }
+.communications-page .communication-form-card:hover,
+.communications-page .communication-stats > div:hover { transform: translateY(-2px); border-color: rgba(182,154,100,.48); box-shadow: 0 18px 42px rgba(20,41,31,.09); }
+.communications-page .communication-form input:focus,
+.communications-page .communication-form select:focus,
+.communications-page .communication-form textarea:focus { border-color: #b69a64 !important; box-shadow: 0 0 0 3px rgba(182,154,100,.17) !important; }
+.communications-page .communication-primary,
+.communications-page .communication-secondary { transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease; }
+.communications-page .communication-primary:hover:not(:disabled),
+.communications-page .communication-secondary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 7px 18px rgba(20,41,31,.13); }
+.communications-page :is(button,input,select,textarea):focus-visible { outline: 2px solid rgba(182,154,100,.72) !important; outline-offset: 3px !important; }
+@keyframes hnCommRise { from { opacity: 0; transform: translate3d(0,10px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+@media (prefers-reduced-motion: reduce) { .communications-page > *, .communications-page .communication-form-card, .communications-page .communication-stats > div, .communications-page .communication-primary, .communications-page .communication-secondary { animation: none !important; transition: none !important; transform: none !important; } }

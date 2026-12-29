@@ -109,7 +109,7 @@
   border-radius: 14px;
   background-image:
     linear-gradient(90deg,rgba(17,37,28,.94) 0%,rgba(20,43,32,.82) 48%,rgba(20,43,32,.22) 100%),
-    url('/documents-records.jpg');
+    url('/dashboard-photos/team-meeting.webp');
   background-size: cover;
   background-position: center 46%;
   box-shadow: 0 17px 42px rgba(24,40,31,.14);
@@ -169,4 +169,24 @@
 }
 @media(prefers-reduced-motion:reduce) {
   .documents-editorial { animation: none; }
+}
+
+.documents-editorial {
+  background-image: linear-gradient(90deg, rgba(20,41,31,.94), rgba(20,41,31,.18)), url('/documents-records.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+/* Documents search: single premium gold focus treatment */
+.documents-page .documents-search:focus-within {
+  border-color: var(--hn-theatre-gold, #b99a5b);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(185, 154, 91, 0.18);
+}
+
+.documents-page .documents-search input:focus,
+.documents-page .documents-search input:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
 }

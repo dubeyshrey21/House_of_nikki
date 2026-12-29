@@ -1,0 +1,74 @@
+/* House of Nikki — Documents Theatre Experience */
+.documents-page {
+  animation: hn-documents-arrive 460ms cubic-bezier(.2,.72,.22,1) both;
+}
+.documents-heading {
+  position: relative;
+}
+.documents-heading h2 {
+  letter-spacing: -.025em;
+}
+.documents-metrics article,
+.documents-table-panel {
+  transition: transform 240ms cubic-bezier(.2,.72,.22,1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.documents-metrics article:hover,
+.documents-table-panel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(20,41,31,.09);
+  border-color: rgba(182,154,100,.32);
+}
+.documents-search:focus-within,
+.documents-toolbar select:focus-visible,
+.documents-modal input:focus-visible,
+.documents-modal select:focus-visible {
+  outline: 0;
+  border-color: #b69a64;
+  box-shadow: 0 0 0 4px rgba(182,154,100,.16);
+}
+.documents-primary,
+.documents-refresh,
+.document-actions button,
+.documents-cancel {
+  transition: transform 160ms cubic-bezier(.2,.72,.22,1), box-shadow 220ms ease, background-color 220ms ease, border-color 220ms ease;
+}
+.documents-primary:focus-visible,
+.documents-refresh:focus-visible,
+.document-actions button:focus-visible,
+.documents-cancel:focus-visible,
+.documents-modal-heading button:focus-visible {
+  outline: 2px solid #b69a64;
+  outline-offset: 3px;
+}
+.documents-primary:active:not(:disabled),
+.documents-refresh:active:not(:disabled),
+.document-actions button:active:not(:disabled),
+.documents-cancel:active:not(:disabled) {
+  transform: translateY(1px) scale(.985);
+}
+.documents-table-wrap tbody tr {
+  transition: background-color 160ms ease;
+}
+.documents-table-wrap tbody tr:hover {
+  background: rgba(182,154,100,.075);
+}
+.documents-modal-backdrop {
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+.documents-modal {
+  animation: hn-documents-modal 220ms cubic-bezier(.2,.72,.22,1) both;
+}
+@keyframes hn-documents-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes hn-documents-modal {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .documents-page, .documents-metrics article, .documents-table-panel,
+  .documents-modal, .documents-primary, .documents-refresh,
+  .document-actions button { animation: none !important; transition: none !important; }
+}

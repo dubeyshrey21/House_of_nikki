@@ -73,7 +73,7 @@
   color: #fff;
   background-image:
     linear-gradient(90deg, rgba(17,37,28,.94) 0%, rgba(17,37,28,.82) 43%, rgba(17,37,28,.13) 100%),
-    url("/designations-leadership.jpg");
+    url("/dashboard-photos/colleagues-working.webp");
   background-size: cover;
   background-position: center 43%;
   box-shadow: 0 12px 34px rgba(25,54,41,.13);
@@ -145,4 +145,66 @@
 
 @media(prefers-reduced-motion:reduce) {
   .designations-page .des-visual-banner { animation: none; }
+}
+
+.designations-page .des-visual-banner {
+  background-image: linear-gradient(90deg, rgba(20,41,31,.94), rgba(20,41,31,.20)), url('/designations-leadership.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+/* Theatre Experience — Designations */
+.designations-page { animation: hn-org-enter .48s cubic-bezier(.2,.72,.22,1) both; }
+.designations-page .des-visual-banner {
+  isolation: isolate; overflow: hidden;
+  box-shadow: 0 22px 54px rgba(20,41,31,.13);
+}
+.designations-page .des-visual-copy h2 {
+  color: #f7f6f1 !important;
+  text-shadow: 0 2px 14px rgba(0,0,0,.3);
+}
+.designations-page .des-visual-caption { color: #c8aa70 !important; }
+.designations-page .des-heading h1 { color: #193629; }
+.designations-page .des-eyebrow { color: #9c7c43; letter-spacing: .15em; }
+.designations-page .des-metrics > *,
+.designations-page .des-table-panel {
+  transition: transform 240ms cubic-bezier(.2,.72,.22,1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.designations-page .des-metrics > *:hover,
+.designations-page .des-table-panel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(20,41,31,.09);
+}
+.designations-page .des-search:focus-within {
+  border-color: #b69a64;
+  box-shadow: 0 0 0 4px rgba(182,154,100,.16);
+}
+.designations-page .des-table-wrap tbody tr { transition: background-color 160ms ease; }
+.designations-page .des-table-wrap tbody tr:hover { background: rgba(182,154,100,.075); }
+.designations-page .des-actions button,
+.designations-page .des-primary,
+.designations-page .des-refresh,
+.designations-page .des-close {
+  transition: transform 160ms cubic-bezier(.2,.72,.22,1), box-shadow 220ms ease, background-color 220ms ease;
+}
+.designations-page .des-actions button:active,
+.designations-page .des-primary:active,
+.designations-page .des-refresh:active { transform: translateY(1px) scale(.985); }
+.designations-page .des-overlay { backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
+.designations-page .des-modal { animation: hn-org-modal 220ms cubic-bezier(.2,.72,.22,1) both; }
+
+/* Batch 04: gold search and form focus */
+.designations-page .des-search:focus-within {
+  border-color: #b69a64;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(182,154,100,.16);
+}
+.designations-page .des-search input:focus,
+.designations-page .des-search input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.designations-page :is(input,select,textarea):focus-visible {
+  border-color: #b69a64;
+  outline: 2px solid rgba(182,154,100,.35);
+  outline-offset: 2px;
 }

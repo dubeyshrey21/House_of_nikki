@@ -1,5 +1,6 @@
 
 const { db } = require("../config/db");
+const { hasOnlyKeys, validTimezone } = require("../utils/platformValidation");
 
 const DEFAULTS = {
   timezone: "Asia/Kolkata",
@@ -7,15 +8,6 @@ const DEFAULTS = {
   date_format: "DD/MM/YYYY"
 };
 
-function validTimezone(value) {
-  if (typeof value !== "string" || value.length > 64) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 async function getPreferences(req, res) {
   try {
@@ -40,7 +32,16 @@ async function getPreferences(req, res) {
 }
 
 async function updatePreferences(req, res) {
-  const { timezone, time_format, date_format } = req.body || {};
+  if (!hasOnlyKeys(req.body, ["timezone", "time_format", "date_format"]) ||
+      !["timezone", "time_format", "date_format"].every(key =>
+        Object.prototype.hasOwnProperty.call(req.body, key))) {
+    return res.status(400).json({
+      success: false,
+      message: "Only timezone, time_format and date_format are accepted."
+    });
+  }
+
+  const { timezone, time_format, date_format } = req.body;
 
   if (!validTimezone(timezone)) {
     return res.status(400).json({ success: false, message: "Select a valid timezone." });

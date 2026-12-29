@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import EmployeeProfile from "./EmployeeProfile";
+import "./EmployeeDirectoryExperience.css";
 
 const STATUSES = [
   "ACTIVE",
@@ -12,6 +13,7 @@ const STATUSES = [
 ];
 
 const TYPES = ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERN"];
+const isValidIndianMobile = value => !value || /^[6-9]\d{9}$/.test(value.trim());
 
 const EMPTY_FORM = {
   employee_code: "",
@@ -23,14 +25,16 @@ const EMPTY_FORM = {
   branch_id: "",
   department_id: "",
   designation_id: "",
-  reporting_manager_id: ""
+  reporting_manager_id: "",
+  account_user_id: ""
 };
 
 const EMPTY_OPTIONS = {
   branches: [],
   departments: [],
   designations: [],
-  reportingManagers: []
+  reportingManagers: [],
+  loginAccounts: []
 };
 
 const styles = {
@@ -168,6 +172,49 @@ function dateLabel(value) {
   ).toLocaleString("en-IN", { month: "short" })} ${parts[0]}`;
 }
 
+function csvCell(value) {
+  let text = String(value ?? "");
+  // Prevent spreadsheet formula injection when a CSV is opened in Excel/Sheets.
+  let firstNonWhitespace = 0;
+  while (firstNonWhitespace < text.length) {
+    const code = text.charCodeAt(firstNonWhitespace);
+    if (code <= 0x20 || code === 0xfeff) {
+      firstNonWhitespace += 1;
+    } else {
+      break;
+    }
+  }
+  const firstCharacter = text[firstNonWhitespace];
+  if (firstCharacter && "=+@-".includes(firstCharacter)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function exportEmployeePage(employees, page) {
+  const columns = [
+    ["Employee name", "full_name"],
+    ["Employee code", "employee_code"],
+    ["Phone", "phone"],
+    ["Employment type", "employment_type"],
+    ["Employment status", "employment_status"],
+    ["Joining date", "joining_date"]
+  ];
+  const csv = "\uFEFF" + [
+    columns.map(([heading]) => csvCell(heading)).join(","),
+    ...employees.map((employee) => columns
+      .map(([, key]) => csvCell(employee[key]))
+      .join(","))
+  ].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `house-of-nikki-employees-page-${page}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function Status({ value }) {
   const color = value === "ACTIVE"
     ? ["#e8f3eb", "#286443"]
@@ -298,6 +345,10 @@ export default function EmployeeDirectory() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [typeFilter, setTypeFilter] = useState("");
+  const [sortBy, setSortBy] = useState("full_name");
+  const [sortDirection, setSortDirection] = useState("asc");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -328,7 +379,7 @@ export default function EmployeeDirectory() {
       const response = await api.get("/employees", {
         params: {
           page,
-          limit: 10,
+          limit: pageSize,
           search: search.trim() || undefined,
           status: status || undefined
         },
@@ -340,7 +391,7 @@ export default function EmployeeDirectory() {
       setPagination(response.data.pagination || {
         total: 0,
         page: 1,
-        limit: 10,
+        limit: pageSize,
         totalPages: 0
       });
     } catch (err) {
@@ -353,7 +404,7 @@ export default function EmployeeDirectory() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [page, search, status]);
+  }, [page, pageSize, search, status]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -381,7 +432,8 @@ export default function EmployeeDirectory() {
         branches: data.branches || [],
         departments: data.departments || [],
         designations: data.designations || [],
-        reportingManagers: data.reportingManagers || []
+        reportingManagers: data.reportingManagers || [],
+        loginAccounts: data.loginAccounts || []
       });
     } catch (err) {
       setFormError(
@@ -447,7 +499,8 @@ export default function EmployeeDirectory() {
         designation_id: data.designation_id ? String(data.designation_id) : "",
         reporting_manager_id: data.reporting_manager_id
           ? String(data.reporting_manager_id)
-          : ""
+          : "",
+        account_user_id: ""
       });
     } catch (err) {
       setFormError(
@@ -525,6 +578,21 @@ export default function EmployeeDirectory() {
     return found ? found[key] : `ID: ${id}`;
   };
 
+  const handleArchiveEmployee = async employee => {
+    const confirmed = window.confirm(
+      `Archive ${employee.full_name} (${employee.employee_code})? The record will be hidden from the active directory, while historical records are retained.`
+    );
+    if (!confirmed) return;
+
+    try {
+      await api.delete(`/employees/${employee.id}`);
+      setSuccess(`${employee.full_name} was archived successfully.`);
+      await loadEmployees();
+    } catch (error) {
+      setError(error.response?.data?.message || "Unable to archive this employee.");
+    }
+  };
+
   const handleSave = async event => {
     event.preventDefault();
 
@@ -535,6 +603,11 @@ export default function EmployeeDirectory() {
 
     if (form.designation_id && !form.department_id) {
       setFormError("Select a department before assigning a designation.");
+      return;
+    }
+
+    if (!isValidIndianMobile(form.phone)) {
+      setFormError("Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9.");
       return;
     }
 
@@ -554,7 +627,10 @@ export default function EmployeeDirectory() {
       designation_id: form.designation_id ? Number(form.designation_id) : null,
       reporting_manager_id: form.reporting_manager_id
         ? Number(form.reporting_manager_id)
-        : null
+        : null,
+      ...(modal === "create"
+        ? { user_id: form.account_user_id ? Number(form.account_user_id) : null }
+        : {})
     };
 
     try {
@@ -579,10 +655,11 @@ export default function EmployeeDirectory() {
       setSelected(null);
       setSearch("");
       setStatus("");
+      setTypeFilter("");
       setPage(1);
 
       const response = await api.get("/employees", {
-        params: { page: 1, limit: 10 }
+        params: { page: 1, limit: pageSize }
       });
 
       setEmployees(response.data.data || []);
@@ -590,7 +667,7 @@ export default function EmployeeDirectory() {
       setPagination(response.data.pagination || {
         total: 0,
         page: 1,
-        limit: 10,
+        limit: pageSize,
         totalPages: 0
       });
     } catch (err) {
@@ -606,7 +683,6 @@ export default function EmployeeDirectory() {
   useEffect(() => {
     if (modal !== "create" || saving) return;
 
-    setDraftSaved("Saving draft...");
 
     const timer = setTimeout(() => {
       try {
@@ -622,6 +698,18 @@ export default function EmployeeDirectory() {
   }, [form, modal, saving, draftKey]);
 
   const totalPages = Math.max(1, pagination.totalPages || 1);
+  const displayEmployees = useMemo(() => {
+    const filtered = typeFilter
+      ? employees.filter(employee => employee.employment_type === typeFilter)
+      : employees;
+
+    return [...filtered].sort((left, right) => {
+      const a = String(left?.[sortBy] ?? "").toLocaleLowerCase("en-IN");
+      const b = String(right?.[sortBy] ?? "").toLocaleLowerCase("en-IN");
+      const comparison = a.localeCompare(b, "en-IN", { numeric: true, sensitivity: "base" });
+      return sortDirection === "desc" ? -comparison : comparison;
+    });
+  }, [employees, sortBy, sortDirection, typeFilter]);
   const readOnly = modal === "view";
 
   if (profileEmployeeId) {
@@ -646,6 +734,7 @@ export default function EmployeeDirectory() {
           type="search"
           placeholder="Search name, employee code or phone..."
           value={search}
+          maxLength={100}
           onChange={event => {
             setSearch(event.target.value);
             setPage(1);
@@ -671,6 +760,55 @@ export default function EmployeeDirectory() {
             </option>
           ))}
         </select>
+
+        <select
+          style={styles.select}
+          value={typeFilter}
+          onChange={event => setTypeFilter(event.target.value)}
+          aria-label="Filter this page by employment type"
+          title="Employment type filter applies to the currently loaded page"
+        >
+          <option value="">All employment types · this page</option>
+          {TYPES.map(item => (
+            <option key={item} value={item}>{label(item)}</option>
+          ))}
+        </select>
+
+        <select
+          style={styles.select}
+          value={sortBy}
+          onChange={event => setSortBy(event.target.value)}
+          aria-label="Sort current employee page"
+          title="Sorting applies to the currently loaded page"
+        >
+          <option value="full_name">Sort: Name</option>
+          <option value="employee_code">Sort: Employee code</option>
+          <option value="joining_date">Sort: Joining date</option>
+          <option value="employment_type">Sort: Employment type</option>
+          <option value="employment_status">Sort: Status</option>
+        </select>
+
+        <button
+          type="button"
+          style={styles.secondary}
+          onClick={() => setSortDirection(current => current === "asc" ? "desc" : "asc")}
+          aria-label={`Sort ${sortDirection === "asc" ? "descending" : "ascending"}`}
+          title="Reverse current page sort order"
+        >
+          {sortDirection === "asc" ? "A–Z ↑" : "Z–A ↓"}
+        </button>
+
+        {canManage && (
+          <button
+            type="button"
+            style={styles.secondary}
+            onClick={() => exportEmployeePage(displayEmployees, page)}
+            disabled={loading || displayEmployees.length === 0}
+            title="Export the visible records on this page only"
+          >
+            ↓ Export page ({displayEmployees.length})
+          </button>
+        )}
 
         {canManage && (
           <button
@@ -708,11 +846,24 @@ export default function EmployeeDirectory() {
             <p style={{ ...styles.muted, margin: "6px 0 0" }}>
               {loading
                 ? "Loading records..."
-                : `${pagination.total} employee records`}
+                : `${pagination.total} employee records · ${displayEmployees.length} shown on this page`}
             </p>
           </div>
 
-          <span style={styles.muted}>PAGE {page}</span>
+          <label className="employee-directory-page-size">
+            <span>Rows per page</span>
+            <select
+              value={pageSize}
+              onChange={event => {
+                setPageSize(Number(event.target.value));
+                setPage(1);
+              }}
+              aria-label="Rows per page"
+              disabled={loading}
+            >
+              {[10, 25, 50].map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
         </div>
 
         <div className="employee-directory-table-wrap" style={styles.tableWrap}>
@@ -764,7 +915,7 @@ export default function EmployeeDirectory() {
                 </tr>
               )}
 
-              {!loading && !error && employees.length === 0 && (
+              {!loading && !error && displayEmployees.length === 0 && (
                 <tr>
                   <td
                     colSpan="7"
@@ -774,12 +925,14 @@ export default function EmployeeDirectory() {
                       padding: 40
                     }}
                   >
-                    No employee records found.
+                    {employees.length === 0
+                      ? "No employee records found."
+                      : "No employees on this page match the selected employment type."}
                   </td>
                 </tr>
               )}
 
-              {!loading && !error && employees.map(employee => (
+              {!loading && !error && displayEmployees.map(employee => (
                 <tr key={employee.id}>
                   <td style={styles.td}>
                     <div style={{
@@ -836,13 +989,22 @@ export default function EmployeeDirectory() {
                       </button>
 
                       {canManage && (
-                        <button
-                          type="button"
-                          style={styles.action}
-                          onClick={() => openEmployee(employee, "edit")}
-                        >
-                          Edit
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            style={styles.action}
+                            onClick={() => openEmployee(employee, "edit")}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            style={{ ...styles.action, color: "#9a3f35", borderColor: "#d9b5ae" }}
+                            onClick={() => handleArchiveEmployee(employee)}
+                          >
+                            Archive
+                          </button>
+                        </>
                       )}
                     </div>
                   </td>
@@ -864,7 +1026,10 @@ export default function EmployeeDirectory() {
           <span style={styles.muted}>
             {pagination.total === 0
               ? "No records"
-              : `Page ${page} of ${totalPages}`}
+              : `Page ${page} of ${totalPages} · ${displayEmployees.length} visible`}
+          </span>
+          <span className="employee-directory-scope-note">
+            Type filter, sorting and CSV export apply to this page only.
           </span>
 
           <div style={{ display: "flex", gap: 8 }}>
@@ -1060,7 +1225,7 @@ export default function EmployeeDirectory() {
 
                   <Field
                     name="phone"
-                    title="Phone number"
+                    title="Phone number (10-digit Indian mobile)"
                     value={form.phone}
                     onChange={updateField}
                     type="tel"
@@ -1097,6 +1262,32 @@ export default function EmployeeDirectory() {
                   {canManage && (
                     <>
                       <h3 style={styles.sectionTitle}>Organisation and reporting structure</h3>
+
+                      {modal === "create" && (
+                        <div style={styles.field}>
+                          <label style={styles.label} htmlFor="employee-account-user">
+                            Link existing login account (optional)
+                          </label>
+                          <select
+                            id="employee-account-user"
+                            name="account_user_id"
+                            value={form.account_user_id || ""}
+                            onChange={updateField}
+                            disabled={readOnly || optionsLoading}
+                            style={styles.input}
+                          >
+                            <option value="">Create employee without a login account</option>
+                            {options.loginAccounts.map(account => (
+                              <option key={account.user_id} value={account.user_id}>
+                                {account.full_name} · {account.email}
+                              </option>
+                            ))}
+                          </select>
+                          <span style={styles.muted}>
+                            Only active Employee accounts in this organisation that are not linked to another employee are listed.
+                          </span>
+                        </div>
+                      )}
 
                       <LookupField
                         name="branch_id"

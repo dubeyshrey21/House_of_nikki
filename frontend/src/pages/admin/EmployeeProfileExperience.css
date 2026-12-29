@@ -1,0 +1,65 @@
+/* House of Nikki — Employee Profile Theatre Experience */
+.employee-profile-premium {
+  animation: hn-profile-arrive 480ms cubic-bezier(.2,.72,.22,1) both;
+}
+.employee-profile-editorial-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(182,154,100,.28);
+  box-shadow: 0 22px 54px rgba(20,41,31,.14);
+}
+.employee-profile-editorial-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, rgba(20,41,31,.82), rgba(20,41,31,.22) 76%);
+  pointer-events: none;
+}
+.employee-profile-cover-copy span {
+  color: #d0b47a;
+  letter-spacing: .16em;
+}
+.employee-profile-cover-copy div {
+  color: #f7f6f1;
+  text-shadow: 0 2px 14px rgba(0,0,0,.3);
+}
+.employee-profile-card {
+  transition: transform 240ms cubic-bezier(.2,.72,.22,1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.employee-profile-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(20,41,31,.09);
+}
+.employee-profile-premium input:focus-visible,
+.employee-profile-premium select:focus-visible,
+.employee-profile-premium textarea:focus-visible {
+  outline: 2px solid #b69a64 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(182,154,100,.16) !important;
+}
+.employee-profile-premium button {
+  transition: transform 160ms cubic-bezier(.2,.72,.22,1), box-shadow 220ms ease, background-color 220ms ease;
+}
+.employee-profile-premium button:active:not(:disabled) {
+  transform: translateY(1px) scale(.985);
+}
+.employee-profile-premium table tbody tr {
+  transition: background-color 160ms ease;
+}
+.employee-profile-premium table tbody tr:hover {
+  background: rgba(182,154,100,.075);
+}
+@keyframes hn-profile-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .employee-profile-premium, .employee-profile-card,
+  .employee-profile-premium button { animation: none !important; transition: none !important; }
+}
+@media (max-width: 640px) {
+  .employee-profile-editorial-cover { min-height: 150px; }
+  .employee-profile-card { padding: 16px !important; }
+}

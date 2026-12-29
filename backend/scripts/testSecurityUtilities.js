@@ -8,6 +8,26 @@ const runTests = async () => {
   let transactionStarted = false;
 
   try {
+    const [databaseRows] = await connection.query("SELECT DATABASE() AS name");
+    if (databaseRows[0]?.name !== "saas_master_test") {
+      throw new Error(`SAFETY STOP: Refusing to run against ${databaseRows[0]?.name || "unknown database"}`);
+    }
+
+    const [administratorRows] = await connection.query(`
+      SELECT m.tenant_id, m.user_id
+      FROM memberships m
+      INNER JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
+      WHERE m.account_status = 'ACTIVE'
+        AND m.data_scope = 'ALL'
+        AND LOWER(r.role_name) = 'administrator'
+      ORDER BY m.tenant_id, m.user_id
+      LIMIT 2
+    `);
+    if (administratorRows.length !== 1) {
+      throw new Error(`Expected exactly one active Administrator fixture; found ${administratorRows.length}`);
+    }
+    const tenantId = Number(administratorRows[0].tenant_id);
+
     await connection.beginTransaction();
     transactionStarted = true;
 
@@ -16,8 +36,9 @@ const runTests = async () => {
     const [modules] = await connection.query(
       `SELECT is_enabled, expires_at
        FROM tenant_modules
-       WHERE tenant_id = 1 AND module_code = 'employee'
+       WHERE tenant_id = ? AND module_code = 'employee'
        FOR UPDATE`
+      [tenantId]
     );
 
     if (modules.length === 0) {
@@ -26,7 +47,7 @@ const runTests = async () => {
 
     // Test 1: Enabled module
     const enabledAccess = await checkModuleAccess(
-      1,
+      tenantId,
       "employee",
       connection
     );
@@ -41,7 +62,7 @@ const runTests = async () => {
     await connection.query(
       `UPDATE tenant_modules
        SET is_enabled = 0
-       WHERE tenant_id = 1 AND module_code = 'employee'`
+       WHERE tenant_id = ? AND module_code = 'employee'`, [tenantId]
     );
 
     const disabledAccess = await checkModuleAccess(
@@ -81,7 +102,7 @@ const runTests = async () => {
     const testAction = `SECURITY_TEST_${Date.now()}`;
 
     await logAudit({
-      tenantId: 1,
+      tenantId,
       userId: null,
       moduleCode: "employee",
       action: testAction,
@@ -92,8 +113,8 @@ const runTests = async () => {
     const [auditRows] = await connection.query(
       `SELECT COUNT(*) AS total
        FROM audit_logs
-       WHERE tenant_id = 1 AND action = ?`,
-      [testAction]
+       WHERE tenant_id = ? AND action = ?`,
+      [tenantId, testAction]
     );
 
     if (Number(auditRows[0].total) !== 1) {

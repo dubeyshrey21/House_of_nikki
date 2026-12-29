@@ -3,13 +3,9 @@ require("dotenv").config();
 const { db } = require("../config/db");
 const auditLogger = require("../utils/auditLogger");
 
-const tenantId = 1;
-const actor = {
-  tenant_id: tenantId,
-  user_id: 1,
-  role_id: 1,
-  data_scope: "ALL"
-};
+const EXPECTED_DATABASE = "saas_master_test";
+let tenantId;
+let actor;
 
 const prefix = `EMPTEST${Date.now()}`;
 const createdIds = [];
@@ -119,24 +115,28 @@ async function cleanup() {
   try {
     const [database] = await db.query("SELECT DATABASE() AS name");
 
-    if (database[0].name !== "saas_master_test") {
+    if (database[0].name !== EXPECTED_DATABASE) {
       throw new Error(`SAFETY STOP: Connected to ${database[0].name}`);
     }
 
     console.log("Regression target:", database[0].name);
 
     const [fixture] = await db.execute(
-      `SELECT u.id
+      `SELECT u.id, m.tenant_id, m.role_id
        FROM users u
        JOIN memberships m ON m.user_id = u.id
        JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
-       WHERE u.id = ? AND m.tenant_id = ?
-         AND m.account_status = 'ACTIVE'
+       WHERE m.account_status = 'ACTIVE'
          AND m.data_scope = 'ALL'
          AND r.role_name = 'Administrator'
-       LIMIT 1`,
-      [actor.user_id, tenantId]
+       ORDER BY m.tenant_id, u.id
+       LIMIT 2`
     );
+    if (fixture.length !== 1) {
+      throw new Error(`Expected exactly one test Administrator fixture; found ${fixture.length}`);
+    }
+    tenantId = Number(fixture[0].tenant_id);
+    actor = { tenant_id: tenantId, user_id: Number(fixture[0].id), role_id: Number(fixture[0].role_id), data_scope: "ALL" };
 
     check("Administrator test fixture exists", fixture.length === 1);
     if (!fixture.length) throw new Error("Administrator fixture missing");

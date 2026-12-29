@@ -30,3 +30,9 @@ backend/uploads/
 !database/migrations/*.sql
 !.env.example
 !**/.env.example
+
+# Local/editor rollback snapshots (Git history is the source of recovery)
+backup/
+**/*.backup*
+**/*.before-*
+**/*.pre-*

@@ -3,7 +3,7 @@ require("dotenv").config({ path: require("path").join(__dirname, "../.env") });
 const nodemailer = require("nodemailer");
 const { renderEmail } = require("../workers/emailWorker");
 
-const recipient = "dollarrr1000@gmail.com";
+const recipient = process.env.SMTP_TEST_RECIPIENT;
 const testName = "Shreyy - TEST ONLY";
 
 async function main() {
@@ -12,10 +12,11 @@ async function main() {
     "SMTP_PORT",
     "SMTP_USER",
     "SMTP_PASS",
-    "SMTP_FROM"
+    "SMTP_FROM",
+    "SMTP_TEST_RECIPIENT"
   ];
 
-  const missing = required.filter(key => !process.env[key]);
+  const missing = required.filter(key => !process.env[key]?.trim());
 
   if (missing.length) {
     throw new Error(`Missing SMTP configuration: ${missing.join(", ")}`);

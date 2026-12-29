@@ -12,12 +12,14 @@
 
 - Set the service root directory to `backend`.
 - Install with `npm ci`; start with `npm start`.
-- Configure every variable documented in `backend/.env.example` using the hosting provider's secret manager. The example file contains placeholders only.
+- Configure every variable documented in `backend/.env.example` using the hosting provider's secret manager. The safe placeholder template is `backend/.env.example`.
 - Set `FRONTEND_URL` to the exact production frontend origin. Multiple origins may be comma-separated.
 - Use a managed MySQL service with TLS and restricted network access.
 - Set a unique, high-entropy `JWT_SECRET`; never commit `.env` files.
-- Configure persistent private storage for `backend/private_uploads/employee-documents` before accepting production uploads. The default local filesystem may be ephemeral on hosted platforms.
-- Install ClamAV and keep its signature database current. Verify `clamscan` is executable and scanning succeeds before enabling document uploads in production.
+- The current document controller stores new uploads in MySQL (`storage_backend='MYSQL'`, `file_data` as a `LONGBLOB`) after malware scanning. The local `backend/private_uploads/employee-documents` directory is a temporary staging area only: it must be writable, private, outside the public web root, and have enough temporary disk space.
+- Existing legacy rows with `storage_backend='FILESYSTEM'` still depend on their original private file paths. Keep those source files until `backend/scripts/migrateEmployeeDocumentsToMysql.js` has migrated them and document counts plus SHA-256 hashes have been verified. Do not delete the legacy file store based only on the schema migration.
+- Include MySQL document BLOBs in encrypted backups and perform a restore rehearsal before relying on the system's document archive.
+- Install ClamAV and keep its signature database current. Verify `clamscan` is executable and scanning succeeds before enabling document uploads.
 - Configure SMTP and test registration/approval/reset email flows.
 
 ## Security and operational limitations
@@ -33,3 +35,8 @@
 ## Data-scope compatibility note
 
 The current employee and document controllers implement `ALL` and `SELF` scopes. `BRANCH` and `TEAM` were selectable in user administration but did not have complete branch/team authorization enforcement across employee documents. The updated user administration therefore offers only `ALL` and `SELF`, and document list/download endpoints fail closed for legacy `BRANCH` or `TEAM` memberships. Review those memberships in Security Administration and explicitly assign the correct supported scope before users resume document access. Do not map a restricted user to `ALL` unless the organisation has approved full-tenant access.
+
+
+## Local quality checks (no hosting required)
+
+Run the backend's isolated, database-free unit suite with `npm --prefix backend run test:unit`. Run frontend checks with `npm --prefix frontend run lint` and `npm --prefix frontend run build`. The GitHub Actions workflow `.github/workflows/quality.yml` runs these frontend checks, backend syntax validation, and the isolated backend unit contracts on pushes and pull requests to `ems-development`. Database-backed regression scripts are intentionally separate and refuse to run unless the selected database is `saas_master_test`.
